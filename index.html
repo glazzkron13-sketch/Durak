@@ -424,8 +424,17 @@
 
 
   
-  <script>
+    <script>
+    const APP_VER = '1.2';
+    (function checkAppUpdate() {
+      const url = new URL(location.href);
+      if (url.searchParams.get('v') !== APP_VER) {
+        url.searchParams.set('v', APP_VER);
+        location.replace(url.toString());
+      }
+    })();
     const SUITS = new Array('♠', '♥', '♦', '♣'), RED_SUITS = new Set(new Array('♥', '♦'));
+
     const ALL_RANKS = new Array(
       { label: '2', val: 2 }, { label: '3', val: 3 }, { label: '4', val: 4 }, { label: '5', val: 5 },
       { label: '6', val: 6 }, { label: '7', val: 7 }, { label: '8', val: 8 }, { label: '9', val: 9 },
