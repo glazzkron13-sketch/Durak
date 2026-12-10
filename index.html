@@ -563,7 +563,12 @@
 
     let draftSettings = { ...settings };
 
-    let profile = JSON.parse(localStorage.getItem('durak_profile') || 'null') || { name: 'Игрок', avatar: '😎', customImg: null };
+            let profile = JSON.parse(localStorage.getItem('durak_profile') || 'null') || { name: '', avatar: '😎', customImg: null };
+    if (!profile.name || profile.name === 'Игрок') {
+      profile.name = 'Игрок #' + Math.floor(1000 + Math.random() * 9000);
+      localStorage.setItem('durak_profile', JSON.stringify(profile));
+    }
+
     let draftProfile = { ...profile };
     let ysSdk = null, adOpen = false, tabHidden = false;
        let wins = Number(localStorage.getItem('durak_wins') || 0);
@@ -1495,12 +1500,14 @@
       };
       reader.readAsDataURL(file);
     };
-    el('save-profile').onclick = () => {
-      profile.name = el('nick-input').value.trim() || 'Игрок'; profile.avatar = draftProfile.avatar; profile.customImg = draftProfile.customImg;
+        el('save-profile').onclick = () => {
+      profile.name = el('nick-input').value.trim() || ('Игрок #' + String(getMyLbId()).slice(-4));
+      profile.avatar = draftProfile.avatar; profile.customImg = draftProfile.customImg;
       localStorage.setItem('durak_profile', JSON.stringify(profile));
       if (seats[0]) { seats[0].name = profile.name; seats[0].avatar = profile.avatar; }
-      renderProfileUI(); render(); el('profile-modal').classList.remove('open');
+      renderProfileUI(); submitLeaderboards(); render(); el('profile-modal').classList.remove('open');
     };
+
 
         if (!meta.ownedThemes) meta.ownedThemes = new Array();
     function checkThemeState(t, prefix) {
@@ -2390,9 +2397,11 @@
       else showFullscreenAd(startGame);
     };
 
-    el('end-menu-btn').onclick = () => { el('end-banner').classList.remove('open'); el('back-menu-btn').click(); };
+       el('end-menu-btn').onclick = () => { el('end-banner').classList.remove('open'); el('back-menu-btn').click(); };
     syncMainMenuUI();
+    submitLeaderboards();
   </script>
+
 
 
 </body>
