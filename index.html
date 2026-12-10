@@ -452,36 +452,41 @@
 
   
     <script>
-              const APP_VER = '2.2';
+              const APP_VER = '2.3';
     const OTA_URL = 'https://glazzkron13-sketch.github.io/Durak/';
-    const OTA_CACHE_KEY = 'durak_ota_html_v3';
-    const OTA_VER_KEY = 'durak_ota_ver_v3';
+    const OTA_CACHE_KEY = 'durak_ota_html_v4';
+    const OTA_VER_KEY = 'durak_ota_ver_v4';
 
     try {
-      localStorage.removeItem('durak_ota_html'); localStorage.removeItem('durak_ota_ver');
-      localStorage.removeItem('durak_ota_html_v2'); localStorage.removeItem('durak_ota_ver_v2');
+      ['durak_ota_html', 'durak_ota_ver', 'durak_ota_html_v2', 'durak_ota_ver_v2', 'durak_ota_html_v3', 'durak_ota_ver_v3'].forEach(k => localStorage.removeItem(k));
     } catch (e) {}
 
     function parseVerNum(v) {
       return String(v || '0').split('.').reduce((acc, n, i) => acc + (parseInt(n, 10) || 0) * Math.pow(100, 2 - i), 0);
     }
 
-    (function bootOtaCache() {
-      if (window !== window.top) return;
+    (function checkAndApplyOta() {
       let cachedHtml = null, cachedVer = null;
       try {
         cachedHtml = localStorage.getItem(OTA_CACHE_KEY);
         cachedVer = localStorage.getItem(OTA_VER_KEY);
       } catch (e) {}
       if (cachedHtml && cachedVer && parseVerNum(cachedVer) > parseVerNum(APP_VER)) {
-        window.addEventListener('DOMContentLoaded', () => {
-          document.body.innerHTML = '';
-          document.body.style.padding = '0';
-          const fr = document.createElement('iframe');
-          fr.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:none;';
-          fr.srcdoc = cachedHtml;
-          document.body.appendChild(fr);
-        });
+        const styleMatch = cachedHtml.match(/<style[^>]*>([\s\S]*?)<\/style>/i);
+        const bodyMatch = cachedHtml.match(/<body[^>]*>([\s\S]*?)<script\b/i);
+        const scriptMatch = cachedHtml.match(/<script\b[^>]*>([\s\S]*?)<\/script>/i);
+        if (bodyMatch && scriptMatch) {
+          if (styleMatch) {
+            const st = document.querySelector('style');
+            if (st) st.textContent = styleMatch[1];
+          }
+          document.body.innerHTML = bodyMatch[1];
+          const cleanCode = scriptMatch[1].replace(/\(function\s+checkAndApplyOta[\s\S]*?\)\(\);/, '');
+          const s = document.createElement('script');
+          s.textContent = cleanCode;
+          document.body.appendChild(s);
+          throw new Error('OTA_APPLIED');
+        }
       }
     })();
 
