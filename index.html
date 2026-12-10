@@ -429,7 +429,7 @@
 
   
     <script>
-    const APP_VER = '1.3';
+    const APP_VER = '1.4';
     (function checkAppUpdate() {
       const url = new URL(location.href);
       if (url.searchParams.get('v') !== APP_VER) {
@@ -558,7 +558,8 @@
         let gameMode = 'classic', activeBossIdx = -1, blitzStage = 0, ysPlayer = null;
     let lastUndoSnap = null, swapMode = false, chaseUsed = false, seenCards = new Set();
     const FB_URL = 'https://durak-1f5ff-default-rtdb.europe-west1.firebasedatabase.app';
-       let onlineRole = null, onlineRoomId = null, onlinePollInt = null, onlineLobbyInt = null, onlineLastVer = -1, onlineOppPing = 0;
+           let onlineRole = null, onlineRoomId = null, onlinePollInt = null, onlineLobbyInt = null, onlineLastVer = -1, onlineOppPing = 0, oppMissingSince = 0;
+
     let onlineCfg = { podkidnoy: true, perevodnoy: false, deckSize: 36, bet: 0 }, onlineBet = 0;
     function stopOnlineLobby() { if (onlineLobbyInt) { clearInterval(onlineLobbyInt); onlineLobbyInt = null; } }
 
@@ -674,15 +675,15 @@
 
     applyThemes(); updateScoreUI(); renderProfileUI();
 
-       function reportOnlineAway(isAway) {
+           function reportOnlineAway(isAway) {
       if (gameMode !== 'online' || !onlineRoomId || gameOver || !onlineRole) return;
       const field = onlineRole === 'host' ? 'hostAway' : 'guestAway';
-      const val = isAway ? Date.now() : 0;
       fetch(`${FB_URL}/rooms/${onlineRoomId}/${field}.json`, {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(val), keepalive: true
+        body: JSON.stringify(Boolean(isAway)), keepalive: true
       }).catch(() => {});
     }
+
     document.addEventListener('visibilitychange', () => {
       tabHidden = document.hidden;
       if (tabHidden && audioCtx && audioCtx.state === 'running') audioCtx.suspend();
@@ -2133,7 +2134,8 @@
 
       setStatus(attackerIdx === 0 ? `Ваш ход: атакуйте ${seats[1].name}` : `Первым ходит ${seats[1].name}...`);
 
-      onlineLastVer = 0; onlineOppPing = Date.now();
+          onlineLastVer = 0; onlineOppPing = Date.now(); oppMissingSince = 0;
+
       pushOnlineState();
       render();
       stopOnlinePoll();
@@ -2159,30 +2161,36 @@
         return;
       }
 
-                      const oppPing = room[pingField] || 0;
+                            const oppPing = Number(room[pingField] || 0);
       const oppAwayField = onlineRole === 'host' ? 'guestAway' : 'hostAway';
-      const oppAwaySince = Number(room[oppAwayField] || 0);
-      const myAwaySince = Number(room[onlineRole === 'host' ? 'hostAway' : 'guestAway'] || 0);
+      const isOppFlagAway = Boolean(room[oppAwayField]);
+      const isMyFlagAway = Boolean(room[onlineRole === 'host' ? 'hostAway' : 'guestAway']);
       const awayEl = el('away-banner');
 
-      if (myAwaySince > 0 && !document.hidden) reportOnlineAway(false);
+      if (isMyFlagAway && !document.hidden) reportOnlineAway(false);
 
-      if (oppAwaySince > 0 && !gameOver) {
-        const leftSec = Math.max(0, Math.ceil((25000 - (Date.now() - oppAwaySince)) / 1000));
+      const pingFrozen = oppPing > 0 && (Date.now() - oppPing) > 3500;
+      const oppIsOffline = isOppFlagAway || pingFrozen;
+
+      if (oppIsOffline && !gameOver) {
+        if (!oppMissingSince) oppMissingSince = Date.now();
+        const elapsed = Date.now() - oppMissingSince;
+        const leftSec = Math.max(0, Math.ceil((15000 - elapsed) / 1000));
         if (awayEl) {
           awayEl.textContent = leftSec > 0
-            ? `⚠️ Соперник свернул игру! Победа через ${leftSec}с...`
+            ? `⚠️ Соперник свернул игру или не в сети! Победа через ${leftSec}с...`
             : '⏱ Время ожидания вышло!';
           awayEl.classList.add('active');
         }
-      } else if (awayEl) {
-        awayEl.classList.remove('active');
+      } else {
+        oppMissingSince = 0;
+        if (awayEl) awayEl.classList.remove('active');
       }
 
       const oppLeft = room.leftBy && room.leftBy !== onlineRole;
-      const oppAwayExpired = oppAwaySince > 0 && (Date.now() - oppAwaySince) >= 25000;
-      const oppTimedOut = oppPing > 0 && onlineOppPing > 0 && (Date.now() - oppPing) > 25000;
-      if ((oppLeft || oppAwayExpired || oppTimedOut) && !gameOver) {
+      const oppAwayExpired = oppMissingSince > 0 && (Date.now() - oppMissingSince) >= 15000;
+      if ((oppLeft || oppAwayExpired) && !gameOver) {
+        oppMissingSince = 0;
         if (awayEl) awayEl.classList.remove('active');
         fbReq(`rooms/${onlineRoomId}`, 'DELETE').catch(() => {});
         gameOver = true; stopTurnTimer(); stopOnlinePoll();
@@ -2191,15 +2199,14 @@
         localStorage.setItem('durak_wins', wins); localStorage.setItem('durak_streak', streak);
         const prize = onlineBet > 0 ? (onlineBet * 2) : 25;
         addCoins(prize); submitLeaderboards(); updateScoreUI();
-        const reason = oppLeft ? 'Соперник сдался!' : (oppAwayExpired ? 'Соперник не вернулся в игру!' : 'Соперник не в сети!');
+        const reason = oppLeft ? 'Соперник сдался!' : 'Соперник свернул игру или не в сети!';
         setStatus(`${reason} Победа +${prize} 🪙`);
         showToast(`ПОБЕДА! +${prize} 🪙`);
         render(); return;
       }
 
-
-
       if (oppPing > 0) onlineOppPing = oppPing;
+
      const st = room.state;
       if (!st || st.ver <= onlineLastVer || st.from === onlineRole) return;
       onlineLastVer = st.ver;
@@ -2277,9 +2284,11 @@
         notifyOnlineLeave();
         setTimeout(() => fbReq(`rooms/${rid}`, 'DELETE').catch(() => {}), 1200);
       }
-            stopOnlinePoll();
+                  stopOnlinePoll();
+      oppMissingSince = 0;
       if (el('away-banner')) el('away-banner').classList.remove('active');
       onlineRoomId = null; onlineRole = null;
+
 
 
 
