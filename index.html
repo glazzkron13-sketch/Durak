@@ -89,7 +89,9 @@
     .turn-timer-wrap { width: 180px; height: 5px; background: rgba(0,0,0,0.35); border-radius: 99px; margin: 3px auto 0; overflow: hidden; opacity: 0; transition: opacity 0.2s; }
     .turn-timer-wrap.active { opacity: 1; }
     .turn-timer-bar { height: 100%; width: 100%; background: #fbbf24; transition: width 0.25s linear, background-color 0.25s; }
-    .turn-timer-bar.danger { background: #ef4444; }
+        .turn-timer-bar.danger { background: #ef4444; }
+    .away-banner { display: none; background: rgba(220, 38, 38, 0.92); color: #fff; border: 1.5px solid #fca5a5; border-radius: 10px; padding: 5px 10px; font-size: 12px; font-weight: 700; text-align: center; margin: 3px auto 0; max-width: 340px; box-shadow: 0 4px 12px rgba(220,38,38,0.45); }
+    .away-banner.active { display: block; }
 
     .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.72); display: none; align-items: center; justify-content: center; z-index: 100; padding: 14px; }
     .modal-backdrop.open { display: flex; }
@@ -200,10 +202,12 @@
   </div>
 
   <div class="bots-row" id="bots-row"></div>
-  <div>
+    <div>
     <div class="status" id="status">Загрузка...</div>
     <div class="turn-timer-wrap" id="turn-timer-wrap"><div class="turn-timer-bar" id="turn-timer-bar"></div></div>
+    <div class="away-banner" id="away-banner"></div>
   </div>
+
   <div class="table-area" id="table-area">
     <div class="deck-box">
       <div class="deck-wrap" id="deck-wrap"></div>
@@ -425,7 +429,7 @@
 
   
     <script>
-    const APP_VER = '1.2';
+    const APP_VER = '1.3';
     (function checkAppUpdate() {
       const url = new URL(location.href);
       if (url.searchParams.get('v') !== APP_VER) {
@@ -670,11 +674,24 @@
 
     applyThemes(); updateScoreUI(); renderProfileUI();
 
+       function reportOnlineAway(isAway) {
+      if (gameMode !== 'online' || !onlineRoomId || gameOver || !onlineRole) return;
+      const field = onlineRole === 'host' ? 'hostAway' : 'guestAway';
+      const val = isAway ? Date.now() : 0;
+      fetch(`${FB_URL}/rooms/${onlineRoomId}/${field}.json`, {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(val), keepalive: true
+      }).catch(() => {});
+    }
     document.addEventListener('visibilitychange', () => {
       tabHidden = document.hidden;
       if (tabHidden && audioCtx && audioCtx.state === 'running') audioCtx.suspend();
       else if (!tabHidden && !adOpen && audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+      reportOnlineAway(tabHidden);
     });
+    window.addEventListener('blur', () => reportOnlineAway(true));
+    window.addEventListener('focus', () => { if (!document.hidden) reportOnlineAway(false); });
+
     function showFullscreenAd(onDone) {
       if (!ysSdk || !ysSdk.adv) return onDone && onDone();
       ysSdk.adv.showFullscreenAdv({
@@ -2142,10 +2159,31 @@
         return;
       }
 
-                const oppPing = room[pingField] || 0;
+                      const oppPing = room[pingField] || 0;
+      const oppAwayField = onlineRole === 'host' ? 'guestAway' : 'hostAway';
+      const oppAwaySince = Number(room[oppAwayField] || 0);
+      const myAwaySince = Number(room[onlineRole === 'host' ? 'hostAway' : 'guestAway'] || 0);
+      const awayEl = el('away-banner');
+
+      if (myAwaySince > 0 && !document.hidden) reportOnlineAway(false);
+
+      if (oppAwaySince > 0 && !gameOver) {
+        const leftSec = Math.max(0, Math.ceil((25000 - (Date.now() - oppAwaySince)) / 1000));
+        if (awayEl) {
+          awayEl.textContent = leftSec > 0
+            ? `⚠️ Соперник свернул игру! Победа через ${leftSec}с...`
+            : '⏱ Время ожидания вышло!';
+          awayEl.classList.add('active');
+        }
+      } else if (awayEl) {
+        awayEl.classList.remove('active');
+      }
+
       const oppLeft = room.leftBy && room.leftBy !== onlineRole;
+      const oppAwayExpired = oppAwaySince > 0 && (Date.now() - oppAwaySince) >= 25000;
       const oppTimedOut = oppPing > 0 && onlineOppPing > 0 && (Date.now() - oppPing) > 25000;
-      if ((oppLeft || oppTimedOut) && !gameOver) {
+      if ((oppLeft || oppAwayExpired || oppTimedOut) && !gameOver) {
+        if (awayEl) awayEl.classList.remove('active');
         fbReq(`rooms/${onlineRoomId}`, 'DELETE').catch(() => {});
         gameOver = true; stopTurnTimer(); stopOnlinePoll();
         wins++; streak++;
@@ -2153,10 +2191,12 @@
         localStorage.setItem('durak_wins', wins); localStorage.setItem('durak_streak', streak);
         const prize = onlineBet > 0 ? (onlineBet * 2) : 25;
         addCoins(prize); submitLeaderboards(); updateScoreUI();
-        setStatus(oppLeft ? `Соперник сдался! Победа +${prize} 🪙` : `Соперник отключился! Тех. победа +${prize} 🪙`);
+        const reason = oppLeft ? 'Соперник сдался!' : (oppAwayExpired ? 'Соперник не вернулся в игру!' : 'Соперник не в сети!');
+        setStatus(`${reason} Победа +${prize} 🪙`);
         showToast(`ПОБЕДА! +${prize} 🪙`);
         render(); return;
       }
+
 
 
       if (oppPing > 0) onlineOppPing = oppPing;
@@ -2237,8 +2277,10 @@
         notifyOnlineLeave();
         setTimeout(() => fbReq(`rooms/${rid}`, 'DELETE').catch(() => {}), 1200);
       }
-      stopOnlinePoll();
+            stopOnlinePoll();
+      if (el('away-banner')) el('away-banner').classList.remove('active');
       onlineRoomId = null; onlineRole = null;
+
 
 
       const saved = JSON.parse(localStorage.getItem('durak_settings') || 'null');
