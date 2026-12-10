@@ -733,8 +733,10 @@
       if (turnTimerInt) { clearInterval(turnTimerInt); turnTimerInt = null; }
       const w = el('turn-timer-wrap'); if (w) w.classList.remove('active');
     }
-    function startTurnTimer() {
+       function startTurnTimer() {
       stopTurnTimer();
+      if (gameOver || (el('main-menu') && !el('main-menu').classList.contains('hidden'))) return;
+
       if (gameOver || adOpen) return;
       const isPlayerTurn = (pairs.length === 0 && attackerIdx === 0) || (hasUndefended() && defenderIdx === 0) || (pairs.length > 0 && !hasUndefended() && canPlayerToss());
       if (!isPlayerTurn) return;
@@ -865,9 +867,11 @@
       updateOutSeats();
     }
 
-            function startGame() {
+                function startGame() {
+      if (el('main-menu') && !el('main-menu').classList.contains('hidden')) return;
       stopTurnTimer();
-      if (botTimer) { clearTimeout(botTimer); botTimer = null; }
+      if (el('end-banner')) el('end-banner').classList.remove('open');
+
                        if (el('end-banner')) el('end-banner').classList.remove('open');
       gameOver = false; pairs = new Array(); bitoCount = 0; transferMode = false; selectedPairIdx = null; peekInfo = null; lastUndoSnap = null; swapMode = false; chaseUsed = false; seenCards = new Set();
       if (el('restart-btn')) el('restart-btn').textContent = gameMode === 'boss' ? 'Переиграть бой' : 'Новая игра';
@@ -2163,11 +2167,14 @@
     window.addEventListener('beforeunload', notifyOnlineLeave);
     window.addEventListener('pagehide', notifyOnlineLeave);
 
-    el('back-menu-btn').onclick = () => {
+        el('back-menu-btn').onclick = () => {
       if (gameMode === 'online' && onlineRoomId && !gameOver) {
         if (!confirm('Выйти из онлайн-партии? Сопернику засчитается победа.')) return;
       }
-            stopTurnTimer(); ysSdk?.features.GameplayAPI?.stop();
+      gameOver = true;
+      stopTurnTimer(); if (botTimer) { clearTimeout(botTimer); botTimer = null; }
+      ysSdk?.features.GameplayAPI?.stop();
+
       if (gameMode === 'online' && onlineRoomId) {
         const rid = onlineRoomId;
         notifyOnlineLeave();
