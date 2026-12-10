@@ -1,0 +1,2399 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <title>Дурак — Карточная игра</title>
+  <!-- <script src="/sdk.js"></script> -->
+  <style>
+    :root { --bg-top: #1f6e43; --bg-bot: #0e3b22; --back-1: #2563eb; --back-2: #1e3a8a; --back-border: #93c5fd; }
+    * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+    html, body { height: 100%; margin: 0; overflow: hidden; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: radial-gradient(circle at top, var(--bg-top), var(--bg-bot)); color: #fff; display: flex; flex-direction: column; justify-content: space-between; padding: 6px 10px; }
+    .top-bar { display: flex; justify-content: space-between; align-items: center; font-size: 12px; gap: 4px; }
+    .top-left, .top-right { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+    .badge { background: rgba(0,0,0,0.3); padding: 3px 7px; border-radius: 8px; }
+	    .badge.info-tip { position: relative; cursor: help; }
+    .badge.info-tip::after {
+      content: attr(data-tip);
+      position: absolute; top: 100%; left: 0; margin-top: 6px;
+      background: rgba(15, 23, 42, 0.96); color: #f8fafc;
+      border: 1px solid rgba(251, 191, 36, 0.5);
+      padding: 7px 10px; border-radius: 10px; font-size: 11px; line-height: 1.35;
+      white-space: pre-line; width: max-content; max-width: 230px;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.45);
+      opacity: 0; pointer-events: none; transform: translateY(-4px);
+      transition: opacity 0.15s ease, transform 0.15s ease; z-index: 150;
+    }
+    .badge.info-tip:hover::after, .badge.info-tip.show-tip::after {
+      opacity: 1; transform: translateY(0);
+    }
+
+    .icon-btn { background: rgba(255,255,255,0.16); color: #fff; border: 1px solid rgba(255,255,255,0.25); border-radius: 8px; padding: 4px 8px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .bots-row { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; min-height: 74px; }
+    .bot-seat { display: flex; flex-direction: column; align-items: center; gap: 3px; background: rgba(0,0,0,0.22); padding: 4px 7px; border-radius: 12px; border: 1.5px solid transparent; position: relative; transition: border-color 0.2s; }
+    .bot-seat.active-turn { border-color: #fbbf24; box-shadow: 0 0 12px rgba(251,191,36,0.35); }
+    .bot-cards { display: flex; justify-content: center; min-height: 40px; padding-left: 14px; }
+    .bot-cards .mini-back { width: 27px; height: 40px; border-radius: 5px; margin-left: -14px; background: linear-gradient(135deg, var(--back-1), var(--back-2)); border: 1.5px solid var(--back-border); box-shadow: 0 2px 5px rgba(0,0,0,0.35); }
+    .bot-cards .peek-card { width: 32px; height: 42px; border-radius: 5px; margin-left: -10px; background: #fff; color: #111; border: 1.5px solid #fbbf24; font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center; z-index: 10; }
+    .bot-cards .peek-card.red { color: #d62828; }
+    .bot-phrase { position: absolute; top: 100%; margin-top: 3px; background: #fff; color: #111; font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 10px; white-space: nowrap; box-shadow: 0 4px 10px rgba(0,0,0,0.35); z-index: 30; pointer-events: none; }
+       .player-pill { display: inline-flex; align-items: center; gap: 6px; background: rgba(0,0,0,0.32); padding: 3px 10px 3px 4px; border-radius: 22px; font-size: 12.5px; font-weight: 600; border: 1px solid rgba(255,255,255,0.18); cursor: pointer; }
+    .player-pill.clickable { cursor: pointer; }
+    .avatar { width: 30px; height: 30px; border-radius: 50%; background: #1e3a8a; display: flex; align-items: center; justify-content: center; font-size: 18px; overflow: hidden; border: 2px solid #fbbf24; flex-shrink: 0; }
+
+    .avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .zone { display: flex; flex-direction: column; align-items: center; gap: 4px; position: relative; }
+    .hand { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px; min-height: 78px; max-width: 100%; }
+    .table-area { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; min-height: 108px; border-radius: 14px; }
+        .deck-box { position: absolute; left: 2px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: 5px; background: rgba(0,0,0,0.34); padding: 7px 9px; border-radius: 12px; font-size: 12.5px; z-index: 5; }
+        .deck-wrap { position: relative; width: 68px; height: 50px; display: flex; align-items: center; overflow: visible; }
+    .card.trump-card { position: absolute; left: 26px; top: 4px; transform: rotate(90deg); width: 30px; height: 42px; padding: 2px; font-size: 9px; z-index: 1; cursor: default; }
+    .card.trump-card .rank { font-size: 9px; } .card.trump-card .suit { font-size: 11px; } .card.trump-card .suit-sm { font-size: 7px; }
+    .card.deck-top { position: relative; z-index: 2; width: 34px; height: 48px; flex-shrink: 0; }
+    .trump-icon { font-size: 26px; font-weight: 700; margin: auto; }
+    .deck-info { text-align: center; line-height: 1.3; margin-top: 2px; }
+    .discard-pile { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 40px; height: 52px; border: 1px dashed rgba(255,255,255,0.25); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 10px; opacity: 0.7; pointer-events: none; text-align: center; }
+    .pairs { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; padding: 0 46px 0 98px; }
+    .pair { position: relative; width: 52px; height: 76px; border-radius: 9px; }
+    .pair .atk { position: absolute; top: 0; left: 0; }
+    .pair .def { position: absolute; top: 12px; left: 8px; z-index: 2; }
+    .pair.selectable .atk { cursor: pointer; }
+    .pair.selected .atk, .pair.drop-target .atk { outline: 3px solid #f59e0b; box-shadow: 0 0 14px rgba(245,158,11,0.7); }
+    .card { width: 52px; height: 76px; border-radius: 9px; background: #fff; color: #111; border: 1px solid #d0d7de; box-shadow: 0 3px 8px rgba(0,0,0,0.3); display: flex; flex-direction: column; justify-content: space-between; padding: 4px 5px; font-weight: 700; cursor: pointer; transition: transform 0.15s, opacity 0.15s; touch-action: none; }
+    .card:hover { transform: translateY(-5px); }
+    .card.playable { transform: translateY(-4px); box-shadow: 0 5px 14px rgba(245, 158, 11, 0.45); border-color: #fbbf24; }
+    .card.dimmed { opacity: 0.62; } .card.dragging { opacity: 0.35; } .card.red { color: #d62828; }
+    .card.back { background: linear-gradient(135deg, var(--back-1), var(--back-2)); border: 2px solid var(--back-border); cursor: default; }
+    .card.back:hover { transform: none; }
+    .card .rank { font-size: 13px; line-height: 1; } .card .suit { font-size: 16px; line-height: 1; text-align: center; } .card .suit-sm { font-size: 10px; line-height: 1; }
+    .drag-ghost { position: fixed; pointer-events: none; z-index: 999; transform: translate(-50%, -50%) scale(1.08); }
+    .toast { position: fixed; top: 46%; left: 50%; transform: translate(-50%, -50%) scale(0.7); background: rgba(15, 23, 42, 0.9); color: #fbbf24; border: 2px solid #f59e0b; padding: 7px 18px; border-radius: 14px; font-size: 17px; font-weight: 800; pointer-events: none; opacity: 0; z-index: 200; }
+    .chat-popover { position: absolute; bottom: 100%; margin-bottom: 6px; background: rgba(15,23,42,0.95); border: 1px solid rgba(255,255,255,0.25); border-radius: 12px; padding: 6px; display: none; flex-wrap: wrap; gap: 4px; max-width: 260px; justify-content: center; z-index: 60; }
+    .chat-popover.open { display: flex; }
+    .chat-chip { background: rgba(255,255,255,0.14); color: #fff; border: none; border-radius: 8px; padding: 4px 8px; font-size: 11px; cursor: pointer; }
+        .controls { display: flex; gap: 7px; justify-content: center; flex-wrap: wrap; margin-top: 4px; padding-bottom: 2px; }
+    button.main-btn { border: none; border-radius: 12px; padding: 10px 14px; min-height: 40px; font-size: 13.5px; font-weight: 700; cursor: pointer; background: #f59e0b; color: #111; }
+    button.secondary { background: #e5e7eb; color: #111; } button.transfer { background: #38bdf8; color: #0f172a; }
+    button.reward { background: #a855f7; color: #fff; } button:disabled { opacity: 0.4; cursor: not-allowed; }
+       .status { text-align: center; font-size: 13px; font-weight: 600; min-height: 18px; }
+    .turn-timer-wrap { width: 180px; height: 5px; background: rgba(0,0,0,0.35); border-radius: 99px; margin: 3px auto 0; overflow: hidden; opacity: 0; transition: opacity 0.2s; }
+    .turn-timer-wrap.active { opacity: 1; }
+    .turn-timer-bar { height: 100%; width: 100%; background: #fbbf24; transition: width 0.25s linear, background-color 0.25s; }
+    .turn-timer-bar.danger { background: #ef4444; }
+
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.72); display: none; align-items: center; justify-content: center; z-index: 100; padding: 14px; }
+    .modal-backdrop.open { display: flex; }
+    .modal { background: #134e2e; border: 1px solid rgba(255,255,255,0.22); border-radius: 16px; padding: 15px; width: 100%; max-width: 360px; max-height: 92vh; overflow-y: auto; }
+    .modal h3 { margin: 0 0 10px; font-size: 17px; text-align: center; }
+    .opt-group { margin-bottom: 10px; } .opt-label { font-size: 12px; opacity: 0.85; margin-bottom: 4px; display: block; }
+    .opt-row { display: flex; gap: 5px; }
+    .opt-btn { flex: 1; padding: 7px 5px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.25); background: rgba(0,0,0,0.25); color: #fff; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .opt-btn.active { background: #f59e0b; color: #111; border-color: #f59e0b; }
+    .avatar-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-bottom: 8px; }
+    .av-choice { height: 40px; border-radius: 10px; border: 2px solid rgba(255,255,255,0.2); background: rgba(0,0,0,0.28); font-size: 20px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+    .av-choice.active { border-color: #f59e0b; background: rgba(245,158,11,0.28); }
+    .theme-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+    .theme-card { padding: 7px; border-radius: 10px; border: 2px solid rgba(255,255,255,0.2); background: rgba(0,0,0,0.25); cursor: pointer; display: flex; align-items: center; gap: 8px; font-size: 12px; }
+    .theme-card.active { border-color: #fbbf24; background: rgba(251,191,36,0.2); } .theme-card.locked { opacity: 0.5; cursor: not-allowed; }
+    .swatch { width: 22px; height: 22px; border-radius: 6px; border: 1px solid #fff; flex-shrink: 0; }
+    .nick-input { width: 100%; padding: 7px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.3); background: rgba(0,0,0,0.3); color: #fff; font-size: 14px; outline: none; }
+    .upload-label { display: block; text-align: center; padding: 7px; border-radius: 8px; background: rgba(56,189,248,0.22); border: 1px dashed #38bdf8; color: #e0f2fe; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .modal-actions { display: flex; gap: 8px; margin-top: 12px; } .modal-actions button { flex: 1; }
+	    .rank-progress-box { background: rgba(0,0,0,0.3); padding: 10px; border-radius: 12px; margin-bottom: 10px; text-align: center; }
+    .rank-bar-bg { height: 10px; background: rgba(255,255,255,0.15); border-radius: 99px; overflow: hidden; margin-top: 6px; }
+    .rank-bar-fill { height: 100%; background: linear-gradient(90deg, #f59e0b, #fbbf24); border-radius: 99px; transition: width 0.3s ease; }
+    .rank-list { display: flex; flex-direction: column; gap: 6px; }
+    .rank-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 8px 10px; border-radius: 10px; font-size: 13px;
+      background: rgba(0,0,0,0.24); border: 1px solid rgba(255,255,255,0.14);
+    }
+    .rank-row.current { border-color: #fbbf24; background: rgba(251,191,36,0.18); font-weight: 700; }
+        .rank-row.locked { opacity: 0.58; }
+    .lb-tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+    .lb-row { display: flex; justify-content: space-between; align-items: center; padding: 7px 10px; border-radius: 9px; background: rgba(0,0,0,0.25); font-size: 13px; border: 1px solid rgba(255,255,255,0.1); }
+        .lb-row.me { border-color: #fbbf24; background: rgba(251,191,36,0.2); font-weight: 700; }
+
+    .menu-screen { position: fixed; inset: 0; background: radial-gradient(circle at top, var(--bg-top), var(--bg-bot)); z-index: 90; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px; gap: 10px; }
+    .menu-screen.hidden { display: none; }
+    .menu-card { width: 100%; max-width: 370px; background: rgba(0,0,0,0.32); border: 1px solid rgba(255,255,255,0.18); border-radius: 16px; padding: 12px; }
+    .menu-mode-btn { width: 100%; text-align: left; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.22); background: rgba(255,255,255,0.1); color: #fff; cursor: pointer; display: flex; justify-content: space-between; align-items: center; margin-bottom: 7px; }
+    .menu-mode-btn:hover { border-color: #fbbf24; background: rgba(251,191,36,0.18); }
+    .boss-card { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; border-radius: 11px; background: rgba(0,0,0,0.28); border: 1px solid rgba(255,255,255,0.15); margin-bottom: 6px; font-size: 12px; }
+    .boss-card.beaten { border-color: #22c55e; background: rgba(34,197,94,0.16); }
+    .boss-card.locked { opacity: 0.5; }
+    .stat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-bottom: 10px; }
+    .stat-box { background: rgba(0,0,0,0.28); padding: 7px; border-radius: 9px; text-align: center; font-size: 11px; }
+        .confetti-piece { position: fixed; width: 8px; height: 12px; top: -15px; z-index: 250; pointer-events: none; border-radius: 2px; }
+    .coin-pill { background: linear-gradient(135deg, #f59e0b, #b45309); color: #fff; font-weight: 800; padding: 3px 8px; border-radius: 99px; font-size: 12px; border: 1px solid #fde68a; cursor: pointer; display: inline-flex; align-items: center; gap: 3px; }
+    .joker-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; background: rgba(0,0,0,0.28); border: 1px solid rgba(255,255,255,0.15); margin-bottom: 6px; font-size: 12px; }
+    .avatar.frame-gold { border: 2.5px solid #fbbf24; box-shadow: 0 0 8px #f59e0b; }
+    .avatar.frame-neon { border: 2.5px solid #38bdf8; box-shadow: 0 0 9px #0ea5e9; }
+    .avatar.frame-fire { border: 2.5px solid #f43f5e; box-shadow: 0 0 10px #ef4444; }
+    .card.swap-pick { outline: 3px solid #38bdf8; box-shadow: 0 0 14px rgba(56,189,248,0.85); transform: translateY(-6px); }
+    .table-area.climax { box-shadow: inset 0 0 26px rgba(245, 158, 11, 0.38); border: 1px solid rgba(251, 191, 36, 0.55); transition: box-shadow 0.4s; }
+    .player-pill.hot-streak { border-color: #f59e0b; box-shadow: 0 0 12px rgba(245, 158, 11, 0.65); background: rgba(180, 83, 9, 0.35); }
+    .end-banner { position: fixed; inset: 0; background: rgba(0,0,0,0.62); display: none; align-items: center; justify-content: center; z-index: 85; padding: 16px; }
+    .end-banner.open { display: flex; }
+    .end-card { background: rgba(15, 23, 42, 0.95); border: 2px solid #fbbf24; border-radius: 18px; padding: 18px; text-align: center; max-width: 310px; width: 100%; box-shadow: 0 10px 30px rgba(0,0,0,0.6); }
+     #themes-modal .modal { max-width: 390px; }
+    .theme-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 8px; }
+    .theme-item { background: rgba(0, 0, 0, 0.34); border: 2px solid rgba(255, 255, 255, 0.16); border-radius: 12px; padding: 8px; text-align: center; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; transition: 0.15s; }
+    .theme-item:hover { border-color: rgba(251, 191, 36, 0.65); background: rgba(255, 255, 255, 0.08); }
+    .theme-item.active { border-color: #fbbf24; background: rgba(251, 191, 36, 0.22); box-shadow: 0 0 12px rgba(251, 191, 36, 0.35); }
+    .theme-item.locked { opacity: 0.55; cursor: default; }
+    .theme-swatch { width: 100%; height: 34px; border-radius: 8px; border: 2px solid rgba(255, 255, 255, 0.35); box-shadow: inset 0 2px 6px rgba(0,0,0,0.35); }
+    .theme-req { font-size: 11px; opacity: 0.85; }
+  </style>
+
+
+</head>
+<body>
+   <div class="menu-screen" id="main-menu">
+    <h2 style="margin:0;font-size:26px;color:#fbbf24;">🃏 ДУРАК</h2>
+        <div style="display:flex;align-items:center;gap:8px;"><div style="font-size:12px;opacity:0.85;" id="menu-rank-line">🏅 Новичок · Побед: 0</div><span class="coin-pill" id="menu-coin-pill">🪙 60 (+35 🎬)</span></div>
+
+      <div class="menu-card">
+      <button class="menu-mode-btn" id="start-classic-btn"><div><strong>🎮 Обычная игра</strong><br><span style="font-size:11px;opacity:0.8;" id="menu-classic-desc">Подкидной · 36 карт</span></div><span>▶</span></button>
+      <button class="menu-mode-btn" id="open-online-menu" style="border-color:#38bdf8;background:rgba(56,189,248,0.16);"><div><strong>🌐 Онлайн-игра (1×1)</strong><br><span style="font-size:11px;opacity:0.85;">Случайный соперник или по коду</span></div><span>⚔️</span></button>
+      <button class="menu-mode-btn" id="start-blitz-btn"><div><strong>⚡ Блиц-турнир (3 раунда)</strong><br><span style="font-size:11px;opacity:0.8;">На выбывание · Таймер 12с · Кубок</span></div><span>🏆</span></button>
+
+      <button class="menu-mode-btn" id="open-bosses-menu"><div><strong>👹 Лестница ботов (1–10)</strong><br><span style="font-size:11px;opacity:0.8;" id="menu-boss-prog">Побеждено: 0 из 10</span></div><span>⚔️</span></button>
+           <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:4px;">
+        <button class="opt-btn" id="open-profile-menu">👤 Профиль</button>
+        <button class="opt-btn" id="open-friends-menu">👥 Друзья</button>
+        <button class="opt-btn" id="open-quests-menu">📅 Задания</button>
+        <button class="opt-btn" id="open-ach-menu">🎖 Ачивки</button>
+        <button class="opt-btn" id="open-lb-menu">🏆 Лидеры</button>
+        <button class="opt-btn" id="open-themes-menu">🎨 Темы</button>
+        <button class="opt-btn" id="open-set-menu">⚙️ Правила</button>
+      </div>
+
+    </div>
+  </div>
+  <div class="top-bar">
+    <div class="top-left">
+      <button class="icon-btn" id="back-menu-btn" title="Меню">🏠</button>
+           <span class="coin-pill" id="coin-badge" title="Пополнить монеты">🪙 <span id="coin-count">60</span></span>
+      <span class="badge" id="score">П: 0 · Пр: 0</span>
+
+      <span class="badge" id="rank-badge">🏅 Новичок</span>
+      <span class="badge" id="mode-label">Подкидной · 36</span>
+    </div>
+    <div class="top-right">
+      <button class="icon-btn" id="open-bosses" title="Боты 1-10">👹</button>
+      <button class="icon-btn" id="open-ach" title="Ачивки">🎖</button>
+      <button class="icon-btn" id="open-lb" title="Лидеры">🏆</button>
+      <button class="icon-btn" id="open-themes" title="Оформление">🎨</button>
+      <button class="icon-btn" id="open-settings">⚙️</button>
+    </div>
+  </div>
+
+  <div class="bots-row" id="bots-row"></div>
+  <div>
+    <div class="status" id="status">Загрузка...</div>
+    <div class="turn-timer-wrap" id="turn-timer-wrap"><div class="turn-timer-bar" id="turn-timer-bar"></div></div>
+  </div>
+  <div class="table-area" id="table-area">
+    <div class="deck-box">
+      <div class="deck-wrap" id="deck-wrap"></div>
+      <div class="deck-info"><div>Колода: <strong id="deck-count">0</strong></div><div>Козырь: <strong id="trump-badge">-</strong></div></div>
+    </div>
+    <div id="pairs" class="pairs"></div>
+    <div class="discard-pile" id="discard-pile">Бито<br><span id="bito-count">0</span></div>
+  </div>
+  <div class="zone">
+    <div class="chat-popover" id="chat-popover"></div>
+    <div style="display:flex;align-items:center;gap:6px;">
+      <div class="player-pill clickable" id="open-profile"><div class="avatar" id="player-avatar">😎</div><span id="player-name">Игрок</span><span style="font-size:11px;opacity:0.75;">✎</span></div>
+      <button class="icon-btn" id="toggle-chat-btn">💬</button>
+    </div>
+    <div id="player-hand" class="hand"></div>
+    <div class="controls">
+      <button class="main-btn" id="action-btn" disabled>Бито</button>
+      <button class="main-btn transfer" id="transfer-btn" style="display:none">Перевести</button>
+            <button class="main-btn reward" id="jokers-btn">🃏 Джокеры</button>
+
+      <button class="main-btn secondary" id="restart-btn">Новая игра</button>
+    </div>
+  </div>
+   <div class="toast" id="toast">БИТО!</div>
+  <div class="end-banner" id="end-banner"><div class="end-card">
+    <h3 id="end-title" style="margin:0 0 6px;color:#fbbf24;font-size:20px;">ПОБЕДА!</h3>
+    <div id="end-sub" style="font-size:13px;opacity:0.9;margin-bottom:12px;"></div>
+    <div style="display:flex;gap:8px;justify-content:center;">
+      <button class="main-btn" id="end-again-btn">Сыграть ещё</button>
+      <button class="main-btn secondary" id="end-menu-btn">В меню</button>
+    </div>
+  </div></div>
+
+    <div class="modal-backdrop" id="profile-modal"><div class="modal">
+    <h3>Профиль игрока</h3>
+    <div id="profile-preview-av" class="avatar" style="width:66px;height:66px;font-size:34px;margin:0 auto 10px;">😎</div>
+    <div class="opt-group"><span class="opt-label">Ваш никнейм</span><input type="text" class="nick-input" id="nick-input" maxlength="16" placeholder="Введите имя" /></div>
+
+    <div class="opt-group">
+      <span class="opt-label">Ваш уникальный ID (для друзей: 3–14 лат. букв/цифр)</span>
+      <div style="display:flex;gap:5px;">
+        <input type="text" class="nick-input" id="custom-id-input" maxlength="14" placeholder="Например: vasya777" style="font-size:13px;" />
+        <button type="button" class="icon-btn" id="copy-id-btn" title="Скопировать ID" style="padding:0 10px;">📋</button>
+        <button type="button" class="main-btn" id="change-id-btn" style="padding:6px 10px;min-height:34px;font-size:12px;">Сменить</button>
+      </div>
+    </div>
+    <div class="opt-group"><span class="opt-label">Выберите аватар</span><div class="avatar-grid" id="avatar-grid"></div><label class="upload-label">📷 Загрузить своё фото<input type="file" id="avatar-upload" accept="image/*" style="display:none" /></label></div>
+           <div class="opt-group"><span class="opt-label">🖼 Рамка аватара (за монеты)</span><div class="opt-row" id="frames-shop-row"></div></div>
+    <div class="opt-group"><span class="opt-label">📊 Статистика игрока</span><div class="stat-grid" id="profile-stats-grid"></div></div>
+
+    <div class="modal-actions"><button class="main-btn" id="save-profile">Сохранить</button><button class="main-btn secondary" id="close-profile">Отмена</button></div>
+  </div></div>
+
+    <div class="modal-backdrop" id="themes-modal"><div class="modal">
+    <h3>🎨 Оформление</h3>
+    <div class="lb-tabs" style="margin-bottom:6px;">
+      <button class="opt-btn active" id="th-tab-felt">🟩 Сукно</button>
+      <button class="opt-btn" id="th-tab-back">🃏 Рубашки</button>
+    </div>
+    <div class="lb-tabs">
+      <button class="opt-btn active" id="th-src-ach">🏅 За достижения</button>
+      <button class="opt-btn" id="th-src-shop">🪙 За монеты</button>
+    </div>
+    <div class="theme-grid" id="themes-page-grid"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;gap:8px;">
+      <button class="icon-btn" id="th-prev-page" style="padding:6px 14px;">◀</button>
+      <span id="th-page-info" style="font-size:12px;font-weight:700;">Стр. 1 / 3</span>
+      <button class="icon-btn" id="th-next-page" style="padding:6px 14px;">▶</button>
+    </div>
+    <div class="modal-actions"><button class="main-btn" id="close-themes">Готово</button></div>
+  </div></div>
+
+
+  <div class="modal-backdrop" id="settings-modal"><div class="modal">
+    <h3>Настройки игры</h3>
+    <div class="opt-group"><span class="opt-label">Игроков за столом</span><div class="opt-row" data-setting="playersCount"><button class="opt-btn" data-val="2">2 (1×1)</button><button class="opt-btn" data-val="3">3 игрока</button><button class="opt-btn" data-val="4">4 игрока</button></div></div>
+    <div class="opt-group"><span class="opt-label">Режимы дурака</span><div class="opt-row"><button class="opt-btn" id="toggle-podkidnoy">Подкидной</button><button class="opt-btn" id="toggle-perevodnoy">Переводной</button></div></div>
+    <div class="opt-group"><span class="opt-label">Карт в колоде</span><div class="opt-row" data-setting="deckSize"><button class="opt-btn" data-val="24">24</button><button class="opt-btn" data-val="36">36</button><button class="opt-btn" data-val="52">52</button></div></div>
+           <div class="opt-group">
+      <span class="opt-label">Сложность ботов и ставка наград</span>
+      <div class="opt-row" data-setting="difficulty">
+        <button class="opt-btn" data-val="easy">Лёгкий<br><span style="font-size:10px;opacity:0.85;">×0.6 🪙</span></button>
+        <button class="opt-btn" data-val="medium">Средний<br><span style="font-size:10px;opacity:0.85;">×1.0 🪙</span></button>
+        <button class="opt-btn" data-val="hard">Сложный<br><span style="font-size:10px;opacity:0.85;">×1.5 🪙</span></button>
+        <button class="opt-btn" data-val="expert">💀 Эксперт<br><span style="font-size:10px;opacity:0.85;">×2.2 🪙</span></button>
+      </div>
+      <div style="font-size:11px;opacity:0.78;margin-top:4px;text-align:center;">💡 Чем выше сложность, тем больше монет 🪙 даётся за победу</div>
+    </div>
+
+           <div class="opt-group"><span class="opt-label">Звук и темп ботов</span><div class="opt-row"><button class="opt-btn" id="toggle-sound">Звук: Вкл</button><button class="opt-btn" id="toggle-speed">Темп: Обычный</button></div></div>
+
+    <div class="modal-actions"><button class="main-btn" id="apply-settings">Применить и начать</button><button class="main-btn secondary" id="close-settings">Закрыть</button></div>
+  </div></div>
+  
+    
+
+    <div class="modal-backdrop" id="ranks-modal"><div class="modal">
+    <h3>🏅 Звания и прогресс</h3>
+    <div class="rank-progress-box">
+      <div id="rank-modal-summary" style="font-size:13px;font-weight:600;"></div>
+      <div class="rank-bar-bg"><div class="rank-bar-fill" id="rank-bar-fill" style="width:0%"></div></div>
+    </div>
+    <div class="rank-list" id="ranks-list-box"></div>
+    <div class="modal-actions"><button class="main-btn" id="close-ranks">Закрыть</button></div>
+  </div></div>
+
+    <div class="modal-backdrop" id="lb-modal"><div class="modal">
+    <h3>🏆 Таблица лидеров</h3>
+    <div class="lb-tabs"><button class="opt-btn active" id="lb-tab-wins">Всего побед</button><button class="opt-btn" id="lb-tab-streak">Лучшая серия 🔥</button></div>
+        <div class="rank-list" id="lb-list-box" style="min-height:140px;max-height:52vh;overflow-y:auto;"></div>
+
+
+    <div class="modal-actions"><button class="main-btn" id="close-lb">Закрыть</button></div>
+  </div></div>
+
+  <div class="modal-backdrop" id="bosses-modal"><div class="modal">
+    <h3>👹 Боты 1–10 (По возрастанию)</h3>
+    <div style="font-size:11px;opacity:0.85;margin-bottom:8px;text-align:center;">Побеждайте ботов по порядку и получайте ачивки!</div>
+    <div id="bosses-list-box"></div>
+    <div class="modal-actions"><button class="main-btn secondary" id="close-bosses">Закрыть</button></div>
+  </div></div>
+
+  <div class="modal-backdrop" id="ach-modal"><div class="modal">
+    <h3>🎖 Достижения и Зал славы</h3>
+    <div class="rank-list" id="ach-list-box"></div>
+    <div class="modal-actions"><button class="main-btn secondary" id="close-ach">Закрыть</button></div>
+  </div></div>
+
+    <div class="modal-backdrop" id="quests-modal"><div class="modal">
+    <h3>📅 Задания и Счастливая карта</h3>
+    <div id="lucky-card-box" style="margin-bottom:10px;text-align:center;"></div>
+    <div class="rank-list" id="quests-list-box"></div>
+    <div class="modal-actions"><button class="main-btn secondary" id="close-quests">Закрыть</button></div>
+  </div></div>
+
+   <div class="modal-backdrop" id="jokers-modal"><div class="modal">
+    <h3>🃏 Джокеры и Помощь</h3>
+    <div style="text-align:center;font-size:12px;margin-bottom:8px;">Ваш баланс: <strong id="joker-modal-coins">60</strong> 🪙 <button class="icon-btn" id="free-coins-btn" style="margin-left:6px;">+35 🪙 🎬</button></div>
+    <div id="jokers-list-box"></div>
+    <div class="modal-actions"><button class="main-btn secondary" id="close-jokers">Закрыть</button></div>
+  </div></div>
+
+   <div class="modal-backdrop" id="online-modal"><div class="modal" style="max-width:390px;">
+    <h3>🌐 Онлайн-комнаты (1×1)</h3>
+    <div id="online-status-box" style="text-align:center;font-size:12px;margin-bottom:8px;padding:7px;border-radius:10px;background:rgba(0,0,0,0.28);">Выберите открытую комнату или создайте свою</div>
+    <div style="font-size:11px;opacity:0.85;margin-bottom:4px;display:flex;justify-content:space-between;"><span>Открытые столы:</span><span id="online-my-coins">Баланс: 60 🪙</span></div>
+    <div id="online-rooms-list" class="rank-list" style="max-height:145px;overflow-y:auto;margin-bottom:10px;"></div>
+    <div style="background:rgba(0,0,0,0.25);padding:8px;border-radius:12px;border:1px solid rgba(255,255,255,0.14);">
+      <div style="font-size:11px;font-weight:700;margin-bottom:5px;color:#fbbf24;">Создать свой стол:</div>
+      <div class="opt-row" style="margin-bottom:5px;">
+        <button type="button" class="opt-btn active" id="onl-podk">Подкидной</button>
+        <button type="button" class="opt-btn" id="onl-perev">Переводной</button>
+      </div>
+      <div class="opt-row" id="onl-deck-row" style="margin-bottom:5px;">
+        <button type="button" class="opt-btn" data-val="24">24 карт</button>
+        <button type="button" class="opt-btn active" data-val="36">36 карт</button>
+        <button type="button" class="opt-btn" data-val="52">52 карт</button>
+      </div>
+      <div class="opt-row" id="onl-bet-row" style="margin-bottom:7px;">
+        <button type="button" class="opt-btn active" data-val="0">Без ставки</button>
+        <button type="button" class="opt-btn" data-val="25">25 🪙</button>
+        <button type="button" class="opt-btn" data-val="50">50 🪙</button>
+        <button type="button" class="opt-btn" data-val="100">100 🪙</button>
+      </div>
+      <button class="main-btn" id="create-room-btn" style="width:100%;">🏠 Создать стол</button>
+    </div>
+    <div style="display:flex;gap:6px;margin-top:8px;">
+      <input type="text" class="nick-input" id="room-code-input" maxlength="4" placeholder="Код стола" style="text-align:center;letter-spacing:2px;font-weight:700;" />
+      <button class="main-btn transfer" id="join-room-btn" style="white-space:nowrap;">По коду</button>
+    </div>
+       <div class="modal-actions"><button class="main-btn secondary" id="close-online">Закрыть</button></div>
+  </div></div>
+
+  <div class="modal-backdrop" id="user-info-modal"><div class="modal" style="max-width:320px;text-align:center;">
+    <div id="ui-avatar" class="avatar" style="width:52px;height:52px;font-size:30px;margin:0 auto 6px;">😎</div>
+    <h3 id="ui-name" style="margin-bottom:2px;">Игрок</h3>
+    <div id="ui-rank" style="font-size:12px;color:#fbbf24;margin-bottom:10px;">🏅 Новичок</div>
+    <div class="stat-grid" id="ui-stats"></div>
+    <div class="modal-actions">
+      <button class="main-btn" id="ui-add-friend-btn">➕ В друзья</button>
+      <button class="main-btn secondary" id="close-user-info">Закрыть</button>
+    </div>
+  </div></div>
+
+    <div class="modal-backdrop" id="friends-modal"><div class="modal">
+    <h3>👥 Друзья и приглашения</h3>
+    <div style="font-size:11px;opacity:0.85;text-align:center;margin-bottom:8px;">Ваш ID: <strong id="my-friend-id" style="color:#fbbf24;user-select:all;">-</strong> (нажмите на игрока в Лидерах или в бою, чтобы добавить)</div>
+    <div style="display:flex;gap:6px;margin-bottom:8px;">
+      <input type="text" class="nick-input" id="friend-id-input" placeholder="Вставьте ID друга" style="font-size:12px;" />
+      <button class="main-btn" id="add-friend-by-id-btn" style="padding:7px 10px;min-height:34px;">Заявка</button>
+    </div>
+    <div id="friend-reqs-box" style="margin-bottom:8px;"></div>
+    <div class="rank-list" id="friends-list-box" style="max-height:42vh;overflow-y:auto;"></div>
+    <div class="modal-actions"><button class="main-btn secondary" id="close-friends">Закрыть</button></div>
+  </div></div>
+
+   <div class="end-banner" id="invite-banner" style="z-index:120;"><div class="end-card">
+
+    <h3 style="margin:0 0 6px;color:#38bdf8;font-size:18px;">⚔️ Вызов на дуэль!</h3>
+    <div id="invite-text" style="font-size:13px;margin-bottom:12px;"></div>
+    <div style="display:flex;gap:8px;justify-content:center;">
+      <button class="main-btn" id="accept-invite-btn">Принять</button>
+      <button class="main-btn secondary" id="decline-invite-btn">Отклонить</button>
+    </div>
+  </div></div>
+
+
+
+  
+  <script>
+    const SUITS = new Array('♠', '♥', '♦', '♣'), RED_SUITS = new Set(new Array('♥', '♦'));
+    const ALL_RANKS = new Array(
+      { label: '2', val: 2 }, { label: '3', val: 3 }, { label: '4', val: 4 }, { label: '5', val: 5 },
+      { label: '6', val: 6 }, { label: '7', val: 7 }, { label: '8', val: 8 }, { label: '9', val: 9 },
+      { label: '10', val: 10 }, { label: 'В', val: 11 }, { label: 'Д', val: 12 }, { label: 'К', val: 13 }, { label: 'Т', val: 14 }
+    );
+    const BOTS = new Array(
+      { name: 'Дядя Вася', avatar: '🧔‍♂️', take: 'Эх, не пошла масть!', win: 'Опыт не пропьёшь!', lose: 'Ну ты даёшь, молодец!' },
+      { name: 'Баба Зина', avatar: '👵', take: 'Ох, тяжела ноша...', win: 'Внучок, учись играть!', lose: 'Обыграл бабушку!' },
+      { name: 'Лис Патрикеич', avatar: '🦊', take: 'Хитрый ход, забираю.', win: 'Лиса не провести!', lose: 'Перехитрил ты меня!' },
+      { name: 'Робот-Шулер', avatar: '🤖', take: 'Ошибка расчёта...', win: 'Победа с шансом 99.8%.', lose: 'Сбой алгоритма!' },
+      { name: 'Граф Тузов', avatar: '🎩', take: 'Приму в коллекцию.', win: 'Блестящая партия!', lose: 'Снимаю шляпу!' },
+      { name: 'Кот Мурзик', avatar: '🐱', take: 'Мяу, нечем крыть...', win: 'Мур-мур, я победил!', lose: 'Пойду спать на печку.' },
+      { name: 'Пират Флинт', avatar: '🏴‍☠️', take: 'Тысяча чертей, беру!', win: 'Карты на бочку, салага!', lose: 'На абордаж взял!' },
+      { name: 'Маг Мерлин', avatar: '🧙‍♂️', take: 'Заклинание дало сбой.', win: 'Магия козырей!', lose: 'Твоё колдовство сильнее.' },
+      { name: 'Панда По', avatar: '🐼', take: 'Лучше бы поел бамбук.', win: 'Мастер кунг-фу карт!', lose: 'Хороший бой!' },
+      { name: 'Ковбой Билли', avatar: '🤠', take: 'Не мой день, партнёр.', win: 'Самый быстрый на Диком Западе!', lose: 'Твоя взяла, ковбой.' }
+    );
+    const PRESET_AVATARS = new Array('😎', '🤠', '🦊', '🐱', '🦁', '🐼', '🤖', '👑', '🎩', '🧙‍♂️', '🥷', '👸');
+    const CHAT_PHRASES = new Array('Удачи!', 'Хороший ход!', 'Ой-ой...', 'Сдавайся!', 'Ну и карты!', 'Беру!');
+            const FELT_THEMES = new Array(
+      { id: 'green', name: 'Изумруд', type: 'wins', req: 0, top: '#1f6e43', bot: '#0e3b22' },
+      { id: 'blue', name: 'Синий бархат', type: 'wins', req: 2, top: '#1d4ed8', bot: '#0f172a' },
+      { id: 'mint', name: 'Мятный бриз', type: 'coins', price: 45, top: '#0d9488', bot: '#134e4a' },
+      { id: 'red', name: 'Бордо', type: 'wins', req: 4, top: '#881337', bot: '#3b0712' },
+      { id: 'ocean', name: 'Бездна', type: 'coins', price: 75, top: '#0369a1', bot: '#082f49' },
+      { id: 'forest', name: 'Хвойный лес', type: 'wins', req: 6, top: '#15803d', bot: '#052e16' },
+      { id: 'bronze', name: 'Бронза', type: 'coins', price: 100, top: '#92400e', bot: '#451a03' },
+      { id: 'dark', name: 'Ночной VIP', type: 'wins', req: 8, top: '#27272a', bot: '#09090b' },
+      { id: 'plum', name: 'Спелая слива', type: 'coins', price: 130, top: '#701a75', bot: '#2e1065' },
+      { id: 'firestorm', name: 'Огненный шторм', type: 'streak', req: 3, top: '#9a3412', bot: '#431407' },
+      { id: 'sand', name: 'Золотой песок', type: 'coins', price: 160, top: '#b45309', bot: '#451a03' },
+      { id: 'royal', name: 'Империя', type: 'wins', req: 12, top: '#4c1d95', bot: '#1e1b4b' },
+      { id: 'boss3', name: 'Арена бойца', type: 'bosses', req: 3, top: '#b91c1c', bot: '#450a0a' },
+      { id: 'turquoise', name: 'Бирюза', type: 'coins', price: 190, top: '#0891b2', bot: '#164e63' },
+      { id: 'tr5', name: 'Хитрец', type: 'transfers', req: 5, top: '#4338ca', bot: '#1e1b4b' },
+      { id: 'cyber', name: 'Кибер-стол', type: 'wins', req: 16, top: '#0f766e', bot: '#042f2e' },
+      { id: 'obsidian', name: 'Обсидиан', type: 'coins', price: 220, top: '#334155', bot: '#020617' },
+      { id: 'blitz_champ', name: 'Кубок Блица', type: 'blitz', req: 1, top: '#a16207', bot: '#1c1917' },
+      { id: 'cherry', name: 'Дикая вишня', type: 'coins', price: 250, top: '#9f1239', bot: '#4c0519' },
+      { id: 'wins20', name: 'Ветеран', type: 'wins', req: 20, top: '#1e40af', bot: '#172554' },
+      { id: 'amethyst', name: 'Аметист', type: 'coins', price: 290, top: '#7e22ce', bot: '#2e1065' },
+      { id: 'streak5', name: 'Неудержимый', type: 'streak', req: 5, top: '#c2410c', bot: '#431407' },
+      { id: 'tr_master', name: 'Платина', type: 'transfers', req: 12, top: '#475569', bot: '#0f172a' },
+      { id: 'jade', name: 'Нефрит', type: 'coins', price: 340, top: '#166534', bot: '#052e16' },
+      { id: 'boss7', name: 'Гроза арены', type: 'bosses', req: 7, top: '#991b1b', bot: '#2a0808' },
+      { id: 'wins30', name: 'Маэстро', type: 'wins', req: 30, top: '#3730a3', bot: '#0f172a' },
+      { id: 'gold_vip', name: 'Слиток золота', type: 'coins', price: 420, top: '#ca8a04', bot: '#422006' },
+      { id: 'blitz3', name: 'Трижды чемпион', type: 'blitz', req: 3, top: '#d97706', bot: '#271300' },
+      { id: 'boss_lord', name: 'Трон Боссов', type: 'bosses', req: 10, top: '#be123c', bot: '#1f0710' },
+      { id: 'cosmos', name: 'Космос', type: 'wins', req: 50, top: '#312e81', bot: '#030712' }
+    );
+    const BACK_THEMES = new Array(
+      { id: 'classic', name: 'Классика', type: 'wins', req: 0, c1: '#2563eb', c2: '#1e3a8a', br: '#93c5fd' },
+      { id: 'crimson', name: 'Алый ромб', type: 'wins', req: 1, c1: '#dc2626', c2: '#7f1d1d', br: '#fca5a5' },
+      { id: 'sky', name: 'Небесная', type: 'coins', price: 40, c1: '#0284c7', c2: '#075985', br: '#bae6fd' },
+      { id: 'purple', name: 'Неон', type: 'wins', req: 3, c1: '#9333ea', c2: '#3b0764', br: '#d8b4fe' },
+      { id: 'lime', name: 'Лайм', type: 'coins', price: 65, c1: '#65a30d', c2: '#365314', br: '#bef264' },
+      { id: 'teal_b', name: 'Морская волна', type: 'wins', req: 5, c1: '#0d9488', c2: '#115e59', br: '#99f6e4' },
+      { id: 'sunset', name: 'Закат', type: 'coins', price: 95, c1: '#ea580c', c2: '#7c2d12', br: '#fdba74' },
+      { id: 'gold', name: 'Золото', type: 'wins', req: 7, c1: '#d97706', c2: '#78350f', br: '#fde68a' },
+      { id: 'hot_back', name: 'Пламя серии', type: 'streak', req: 3, c1: '#e11d48', c2: '#881337', br: '#fda4af' },
+      { id: 'indigo_b', name: 'Индиго', type: 'coins', price: 125, c1: '#4f46e5', c2: '#312e81', br: '#a5b4fc' },
+      { id: 'emerald', name: 'Изумрудная', type: 'wins', req: 10, c1: '#059669', c2: '#064e3b', br: '#6ee7b7' },
+      { id: 'boss2', name: 'Охотник', type: 'bosses', req: 2, c1: '#b91c1c', c2: '#450a0a', br: '#fca5a5' },
+      { id: 'rose_b', name: 'Розовый кварц', type: 'coins', price: 155, c1: '#db2777', c2: '#831843', br: '#f9a8d4' },
+      { id: 'tr4', name: 'Бумеранг', type: 'transfers', req: 4, c1: '#2563eb', c2: '#172554', br: '#60a5fa' },
+      { id: 'carbon', name: 'Карбон', type: 'coins', price: 185, c1: '#3f3f46', c2: '#18181b', br: '#a1a1aa' },
+      { id: 'wins15', name: 'Знаток', type: 'wins', req: 15, c1: '#7c3aed', c2: '#4c1d95', br: '#ddd6fe' },
+      { id: 'cup_back', name: 'Триумф', type: 'blitz', req: 1, c1: '#ca8a04', c2: '#422006', br: '#fef08a' },
+      { id: 'amber_b', name: 'Янтарь', type: 'coins', price: 215, c1: '#d97706', c2: '#451a03', br: '#fcd34d' },
+      { id: 'legend', name: 'Легенда', type: 'wins', req: 20, c1: '#e11d48', c2: '#4c0519', br: '#fde047' },
+      { id: 'royal_b', name: 'Монарх', type: 'coins', price: 250, c1: '#6d28d9', c2: '#2e1065', br: '#c4b5fd' },
+      { id: 'streak5_b', name: 'Метеор', type: 'streak', req: 5, c1: '#ea580c', c2: '#431407', br: '#fed7aa' },
+      { id: 'slayer', name: 'Гроза боссов', type: 'bosses', req: 5, c1: '#991b1b', c2: '#1f0710', br: '#f87171' },
+      { id: 'cyber_b', name: 'Матрица', type: 'coins', price: 300, c1: '#0d9488', c2: '#042f2e', br: '#5eead4' },
+      { id: 'tr10_b', name: 'Зеркало', type: 'transfers', req: 10, c1: '#0284c7', c2: '#0c4a6e', br: '#38bdf8' },
+      { id: 'wins30_b', name: 'Мастер карт', type: 'wins', req: 30, c1: '#be185d', c2: '#500724', br: '#fbcfe8' },
+      { id: 'obsidian_b', name: 'Чёрный алмаз', type: 'coins', price: 360, c1: '#1e293b', c2: '#020617', br: '#e2e8f0' },
+      { id: 'blitz2_b', name: 'Кубок Блица', type: 'blitz', req: 2, c1: '#eab308', c2: '#713f12', br: '#fef9c3' },
+      { id: 'boss10_b', name: 'Корона босса', type: 'bosses', req: 10, c1: '#dc2626', c2: '#450a0a', br: '#fde047' },
+      { id: 'imperial_b', name: 'Император', type: 'coins', price: 450, c1: '#9333ea', c2: '#1e1b4b', br: '#fbbf24' },
+      { id: 'grand', name: 'Гроссмейстер', type: 'wins', req: 45, c1: '#1e293b', c2: '#020617', br: '#fbbf24' }
+    );
+
+
+    const RANKS_LIST = new Array(
+      { req: 0, title: 'Новичок' }, { req: 2, title: 'Любитель' }, { req: 5, title: 'Картёжник' },
+      { req: 10, title: 'Шулер' }, { req: 20, title: 'Мастер' }, { req: 35, title: 'Гроссмейстер' }
+    );
+	    let savedSet = JSON.parse(localStorage.getItem('durak_settings') || 'null') || {};
+    let settings = {
+      playersCount: savedSet.playersCount || 2,
+      podkidnoy: savedSet.podkidnoy !== undefined ? savedSet.podkidnoy : true,
+      perevodnoy: savedSet.perevodnoy !== undefined ? savedSet.perevodnoy : false,
+      deckSize: savedSet.deckSize || 36,
+      difficulty: savedSet.difficulty || 'medium',
+      sound: savedSet.sound || 'on',
+      hints: savedSet.hints !== undefined ? savedSet.hints : true,
+           felt: savedSet.felt || 'green',
+      back: savedSet.back || 'classic',
+      turbo: savedSet.turbo || false
+    };
+        const BOSS_REWARDS = new Array(5, 10, 15, 20, 30, 40, 50, 65, 80, 100);
+    const AVATAR_FRAMES = new Array(
+      { id: 'none', name: 'Обычная', price: 0 },
+      { id: 'gold', name: 'Золото', price: 120 },
+      { id: 'neon', name: 'Неон', price: 200 },
+      { id: 'fire', name: 'Огонь', price: 350 }
+    );
+    let meta = JSON.parse(localStorage.getItem('durak_meta') || 'null') || {
+      coins: 60, ownedFrames: new Array('none'), activeFrame: 'none',
+      bossBeaten: new Array(), bossWins: {}, achs: new Array(), transfers: 0, blitzCups: 0,
+      dailyDate: '', dailyDone: new Array(), dailyProg: { wins: 0, transfers: 0, games: 0 }, luckyDate: ''
+    };
+    if (meta.coins === undefined) meta.coins = 60;
+    if (!meta.ownedFrames) meta.ownedFrames = new Array('none');
+        let gameMode = 'classic', activeBossIdx = -1, blitzStage = 0, ysPlayer = null;
+    let lastUndoSnap = null, swapMode = false, chaseUsed = false, seenCards = new Set();
+    const FB_URL = 'https://durak-1f5ff-default-rtdb.europe-west1.firebasedatabase.app';
+       let onlineRole = null, onlineRoomId = null, onlinePollInt = null, onlineLobbyInt = null, onlineLastVer = -1, onlineOppPing = 0;
+    let onlineCfg = { podkidnoy: true, perevodnoy: false, deckSize: 36, bet: 0 }, onlineBet = 0;
+    function stopOnlineLobby() { if (onlineLobbyInt) { clearInterval(onlineLobbyInt); onlineLobbyInt = null; } }
+
+
+    async function fbReq(path, method = 'GET', body = null) {
+      const opts = { method, headers: { 'Content-Type': 'application/json' } };
+      if (body !== null) opts.body = JSON.stringify(body);
+      const r = await fetch(`${FB_URL}/${path}.json`, opts);
+      return r.json();
+    }
+    function stopOnlinePoll() {
+      if (onlinePollInt) { clearInterval(onlinePollInt); onlinePollInt = null; }
+    }
+    function setOnlineBox(txt) {
+      if (el('online-status-box')) el('online-status-box').innerHTML = txt;
+    }
+
+    function addCoins(amount) {
+      meta.coins = Math.max(0, (meta.coins || 0) + amount);
+      saveMeta(); updateCoinsUI();
+    }
+    function updateCoinsUI() {
+      if (el('coin-count')) el('coin-count').textContent = meta.coins;
+      if (el('menu-coin-pill')) el('menu-coin-pill').textContent = `🪙 ${meta.coins} (+35 🎬)`;
+      if (el('joker-modal-coins')) el('joker-modal-coins').textContent = meta.coins;
+    }
+    function saveMeta() {
+      localStorage.setItem('durak_meta', JSON.stringify(meta));
+      if (ysPlayer && ysPlayer.setData) {
+        ysPlayer.setData({ wins, losses, streak, bestStreak, meta, settings, profile }, true).catch(() => {});
+      }
+    }
+
+    let draftSettings = { ...settings };
+
+    let profile = JSON.parse(localStorage.getItem('durak_profile') || 'null') || { name: 'Игрок', avatar: '😎', customImg: null };
+    let draftProfile = { ...profile };
+    let ysSdk = null, adOpen = false, tabHidden = false;
+       let wins = Number(localStorage.getItem('durak_wins') || 0);
+    let losses = Number(localStorage.getItem('durak_losses') || 0);
+    let streak = Number(localStorage.getItem('durak_streak') || 0);
+    let bestStreak = Number(localStorage.getItem('durak_best_streak') || streak);
+    let lbInst = null, currentLbTab = 'wins';
+
+    let seats = new Array(), attackerIdx = 0, defenderIdx = 1, tosserIdx = 0, passedTosser = false;
+    let deck = new Array(), trump = '♠', pairs = new Array();
+    let gameOver = false, uidCounter = 1, bitoCount = 0;
+    let pendingAnims = new Map(), transferMode = false, selectedPairIdx = null;
+    let botTimer = null, audioCtx = null, peekInfo = null;
+    const el = (id) => document.getElementById(id);
+
+    function applyThemes() {
+      const f = FELT_THEMES.find(x => x.id === settings.felt) || FELT_THEMES[0];
+      const b = BACK_THEMES.find(x => x.id === settings.back) || BACK_THEMES[0];
+      document.documentElement.style.setProperty('--bg-top', f.top);
+      document.documentElement.style.setProperty('--bg-bot', f.bot);
+      document.documentElement.style.setProperty('--back-1', b.c1);
+      document.documentElement.style.setProperty('--back-2', b.c2);
+      document.documentElement.style.setProperty('--back-border', b.br);
+    }
+       function updateScoreUI() {
+      const scoreEl = el('score');
+      const rankEl = el('rank-badge');
+
+      scoreEl.textContent = `П: ${wins} · Пр: ${losses}` + (streak > 1 ? ` 🔥${streak}` : '');
+      scoreEl.classList.add('info-tip');
+      scoreEl.dataset.tip = `Побед: ${wins}\nПоражений: ${losses}\nСерия побед подряд: ${streak} 🔥`;
+
+      let curIdx = 0;
+      RANKS_LIST.forEach((r, idx) => { if (wins >= r.req) curIdx = idx; });
+      const curRank = RANKS_LIST[curIdx];
+      const nextRank = RANKS_LIST[curIdx + 1];
+
+      rankEl.classList.add('info-tip');
+      if (nextRank) {
+        const left = nextRank.req - wins;
+        rankEl.textContent = `🏅 ${curRank.title} (${wins}/${nextRank.req})`;
+        rankEl.dataset.tip = `Текущее звание: ${curRank.title}\nПрогресс: ${wins} из ${nextRank.req} побед\nДо звания «${nextRank.title}»: ещё ${left}`;
+      } else {
+        rankEl.textContent = `🏅 ${curRank.title} (${wins})`;
+        rankEl.dataset.tip = `Максимальное звание: ${curRank.title}\nВсего побед: ${wins}`;
+      }
+    }
+
+    ['score', 'rank-badge'].forEach(id => {
+      el(id).onclick = (e) => {
+        e.stopPropagation();
+        const target = el(id);
+        const wasOpen = target.classList.contains('show-tip');
+        document.querySelectorAll('.info-tip.show-tip').forEach(x => x.classList.remove('show-tip'));
+        if (!wasOpen) target.classList.add('show-tip');
+      };
+    });
+    document.addEventListener('click', () => {
+      document.querySelectorAll('.info-tip.show-tip').forEach(x => x.classList.remove('show-tip'));
+    });
+
+        function renderProfileUI() {
+      el('player-name').textContent = profile.name || 'Игрок';
+      const avEl = el('player-avatar');
+      avEl.className = 'avatar' + (meta.activeFrame && meta.activeFrame !== 'none' ? ' frame-' + meta.activeFrame : '');
+      if (profile.customImg) avEl.innerHTML = `<img src="${profile.customImg}" alt="avatar" />`;
+      else avEl.textContent = profile.avatar || '😎';
+      updateCoinsUI();
+    }
+
+    applyThemes(); updateScoreUI(); renderProfileUI();
+
+    document.addEventListener('visibilitychange', () => {
+      tabHidden = document.hidden;
+      if (tabHidden && audioCtx && audioCtx.state === 'running') audioCtx.suspend();
+      else if (!tabHidden && !adOpen && audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    });
+    function showFullscreenAd(onDone) {
+      if (!ysSdk || !ysSdk.adv) return onDone && onDone();
+      ysSdk.adv.showFullscreenAdv({
+        callbacks: {
+          onOpen: () => { adOpen = true; if (audioCtx) audioCtx.suspend(); },
+          onClose: () => { adOpen = false; if (!tabHidden && audioCtx) audioCtx.resume(); if (onDone) onDone(); },
+          onError: () => { adOpen = false; if (onDone) onDone(); }
+        }
+      });
+    }
+    function showRewardedAd(onReward) {
+      if (!ysSdk || !ysSdk.adv) return onReward();
+      ysSdk.adv.showRewardedVideo({
+        callbacks: {
+          onOpen: () => { adOpen = true; if (audioCtx) audioCtx.suspend(); },
+          onRewarded: () => { onReward(); },
+          onClose: () => { adOpen = false; if (!tabHidden && audioCtx) audioCtx.resume(); },
+          onError: () => { adOpen = false; }
+        }
+      });
+    }
+    function showToast(text) {
+      const t = el('toast'); t.textContent = text;
+      const frames = new Array(
+        { transform: 'translate(-50%, -50%) scale(0.7)', opacity: 0 },
+        { transform: 'translate(-50%, -50%) scale(1.05)', opacity: 1, offset: 0.25 },
+        { transform: 'translate(-50%, -50%) scale(1)', opacity: 1, offset: 0.75 },
+        { transform: 'translate(-50%, -65%) scale(0.95)', opacity: 0 }
+      );
+      t.animate(frames, { duration: 900, easing: 'ease-out' });
+    }
+    function sayBotPhrase(seatIdx, text) {
+      if (!seats[seatIdx] || seatIdx === 0) return;
+      seats[seatIdx].phrase = text; render();
+      setTimeout(() => { if (seats[seatIdx] && seats[seatIdx].phrase === text) { seats[seatIdx].phrase = null; render(); } }, 2400);
+    }
+    function playSound(type) {
+      if (settings.sound !== 'on' || adOpen || tabHidden) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const now = audioCtx.currentTime;
+        if (type === 'card' || type === 'deal') {
+          const bufSize = Math.floor(audioCtx.sampleRate * 0.065);
+          const buf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < bufSize; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufSize * 0.35));
+          const src = audioCtx.createBufferSource(); src.buffer = buf;
+          const filter = audioCtx.createBiquadFilter(); filter.type = 'bandpass'; filter.frequency.value = type === 'deal' ? 1400 : 1000;
+          const gain = audioCtx.createGain();
+          gain.gain.setValueAtTime(0.22, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.065);
+          src.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination); src.start(now);
+        } else if (type === 'bito') {
+          const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+          osc.type = 'triangle'; osc.frequency.setValueAtTime(220, now); osc.frequency.exponentialRampToValueAtTime(90, now + 0.14);
+          gain.gain.setValueAtTime(0.2, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.14);
+          osc.connect(gain); gain.connect(audioCtx.destination); osc.start(now); osc.stop(now + 0.14);
+        } else if (type === 'win' || type === 'lose') {
+          const notes = type === 'win' ? new Array(523, 659, 784) : new Array(392, 330, 261);
+          notes.forEach((f, idx) => {
+            const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+            osc.type = 'sine'; osc.frequency.value = f;
+            gain.gain.setValueAtTime(0.15, now + idx * 0.11); gain.gain.exponentialRampToValueAtTime(0.005, now + idx * 0.11 + 0.25);
+            osc.connect(gain); gain.connect(audioCtx.destination); osc.start(now + idx * 0.11); osc.stop(now + idx * 0.11 + 0.25);
+          });
+        }
+      } catch (e) {}
+    }
+	    let turnTimerInt = null, turnDeadline = 0;
+    const TURN_LIMIT_MS = 25000;
+        function stopTurnTimer() {
+      if (turnTimerInt) { clearInterval(turnTimerInt); turnTimerInt = null; }
+      const w = el('turn-timer-wrap'); if (w) w.classList.remove('active');
+    }
+    function startTurnTimer() {
+      stopTurnTimer();
+      if (gameOver || adOpen) return;
+      const isPlayerTurn = (pairs.length === 0 && attackerIdx === 0) || (hasUndefended() && defenderIdx === 0) || (pairs.length > 0 && !hasUndefended() && canPlayerToss());
+      if (!isPlayerTurn) return;
+       const limit = gameMode === 'blitz' ? 12000 : TURN_LIMIT_MS;
+      turnDeadline = Date.now() + limit;
+      const wrap = el('turn-timer-wrap'), bar = el('turn-timer-bar');
+      wrap.classList.add('active'); bar.style.width = '100%'; bar.classList.remove('danger');
+      turnTimerInt = setInterval(() => {
+        if (gameOver || adOpen) return;
+        const left = Math.max(0, turnDeadline - Date.now());
+        const pct = (left / limit) * 100;
+        bar.style.width = pct + '%';
+        bar.classList.toggle('danger', left <= 6000);
+        if (left === 0) {
+          stopTurnTimer();
+          showToast('ВРЕМЯ ВЫШЛО!');
+          if (pairs.length === 0 && attackerIdx === 0) {
+            const s = seats[0].hand.slice().sort((a, b) => (a.suit === trump) - (b.suit === trump) || a.val - b.val);
+            const idx = seats[0].hand.indexOf(s[0]); if (idx !== -1) playCardAction(idx);
+          } else if (defenderIdx === 0 && hasUndefended()) finishRound(true);
+          else if (canPlayerToss() && pairs.length > 0 && !hasUndefended()) el('action-btn').click();
+        }
+      }, 200);
+    }
+        function launchConfetti() {
+      const cols = new Array('#fbbf24', '#22c55e', '#38bdf8', '#f43f5e', '#a855f7');
+      for (let i = 0; i < 36; i++) {
+        const p = document.createElement('div'); p.className = 'confetti-piece';
+        p.style.left = Math.random() * 100 + 'vw';
+        p.style.background = cols[i % cols.length];
+        document.body.appendChild(p);
+        p.animate(new Array({ transform: 'translateY(0) rotate(0deg)', opacity: 1 }, { transform: `translateY(105vh) rotate(${360 + Math.random()*360}deg)`, opacity: 0.2 }), { duration: 1400 + Math.random() * 900, easing: 'ease-in' }).onfinish = () => p.remove();
+      }
+    }
+       function scheduleBot(fn, delay = 440) {
+      if (gameMode === 'online') return;
+      stopTurnTimer();
+      if (botTimer) clearTimeout(botTimer);
+      const realDelay = settings.turbo ? Math.max(130, Math.round(delay * 0.42)) : delay;
+      botTimer = setTimeout(() => { botTimer = null; if (!gameOver) fn(); }, realDelay);
+    }
+
+
+
+    function getDeckRect() { return el('deck-wrap').getBoundingClientRect(); }
+    function getSeatRect(sIdx) {
+      if (sIdx === 0) return el('player-hand').getBoundingClientRect();
+      const seatEl = document.querySelector(`.bot-seat[data-sidx="${sIdx}"]`);
+      return seatEl ? seatEl.getBoundingClientRect() : el('bots-row').getBoundingClientRect();
+    }
+    function queueFly(id, fromRect, delay = 0) { if (fromRect && fromRect.width > 0) pendingAnims.set(id, { rect: fromRect, delay }); }
+    function flyElement(domEl, fromRect, delay = 0) {
+      if (!domEl || !fromRect) return;
+      const toRect = domEl.getBoundingClientRect();
+      const dx = (fromRect.left + fromRect.width / 2) - (toRect.left + toRect.width / 2);
+      const dy = (fromRect.top + fromRect.height / 2) - (toRect.top + toRect.height / 2);
+      domEl.style.zIndex = '50';
+      const frames = new Array(
+        { transform: `translate(${dx}px, ${dy}px) scale(0.78)`, opacity: 0.75 },
+        { transform: 'translate(0, 0) scale(1)', opacity: 1 }
+      );
+      const anim = domEl.animate(frames, { duration: 330, delay, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' });
+      anim.onfinish = () => { domEl.style.zIndex = ''; };
+    }
+    function animateTableOut(targetRect, callback) {
+      const pairEls = Array.from(el('pairs').querySelectorAll('.card'));
+      if (!pairEls.length || !targetRect) return callback();
+      pairEls.forEach((cEl, i) => {
+        const r = cEl.getBoundingClientRect();
+        const dx = (targetRect.left + targetRect.width / 2) - (r.left + r.width / 2);
+        const dy = (targetRect.top + targetRect.height / 2) - (r.top + r.height / 2);
+        const frames = new Array(
+          { transform: 'translate(0,0) scale(1)', opacity: 1 },
+          { transform: `translate(${dx}px, ${dy}px) scale(0.55)`, opacity: 0 }
+        );
+        cEl.animate(frames, { duration: 280, delay: i * 35, easing: 'ease-in', fill: 'forwards' });
+      });
+      setTimeout(callback, 290 + pairEls.length * 30);
+    }
+    function nextActiveSeat(fromIdx) {
+      const n = seats.length;
+      for (let i = 1; i <= n; i++) { const idx = (fromIdx + i) % n; if (!seats[idx].out) return idx; }
+      return fromIdx;
+    }
+    function updateOutSeats() { if (deck.length === 0) seats.forEach(s => { if (s.hand.length === 0) s.out = true; }); }
+       function cryptoRand(max) {
+      if (window.crypto && window.crypto.getRandomValues) {
+        const arr = new Uint32Array(1); window.crypto.getRandomValues(arr);
+        return arr[0] % max;
+      }
+      return Math.floor(Math.random() * max);
+    }
+    function createDeck() {
+      const minVal = settings.deckSize === 24 ? 9 : (settings.deckSize === 52 ? 2 : 6);
+      const ranks = ALL_RANKS.filter(r => r.val >= minVal);
+      const d = new Array();
+      for (const suit of SUITS) for (const r of ranks) d.push({ id: uidCounter++, suit, rank: r.label, val: r.val });
+      for (let pass = 0; pass < 7; pass++) {
+        for (let i = d.length - 1; i > 0; i--) {
+          const j = cryptoRand(i + 1); const t = d[i]; d[i] = d[j]; d[j] = t;
+        }
+      }
+      const cut = cryptoRand(d.length);
+      return d.slice(cut).concat(d.slice(0, cut));
+    }
+
+    function sortHand(hand) { return hand.sort((a, b) => (a.suit === trump) - (b.suit === trump) || a.suit.localeCompare(b.suit) || a.val - b.val); }
+       function drawCards() {
+      const dRect = getDeckRect();
+      const order = new Array();
+      if (seats[attackerIdx]) order.push(attackerIdx);
+      for (let i = 1; i < seats.length; i++) {
+        const idx = (attackerIdx + i) % seats.length;
+        if (idx !== defenderIdx && seats[idx] && !order.includes(idx)) order.push(idx);
+      }
+      if (seats[defenderIdx] && !order.includes(defenderIdx)) order.push(defenderIdx);
+      let step = 0;
+      for (const sIdx of order) {
+        const s = seats[sIdx];
+        if (!s) continue;
+        while (s.hand.length < 6 && deck.length > 0) {
+          const card = deck.pop(); s.hand.push(card);
+          if (sIdx === 0) queueFly(card.id, dRect, step * 70);
+          setTimeout(() => playSound('deal'), step * 70); step++;
+        }
+      }
+      if (seats[0]) sortHand(seats[0].hand);
+      updateOutSeats();
+    }
+
+            function startGame() {
+      stopTurnTimer();
+      if (botTimer) { clearTimeout(botTimer); botTimer = null; }
+                       if (el('end-banner')) el('end-banner').classList.remove('open');
+      gameOver = false; pairs = new Array(); bitoCount = 0; transferMode = false; selectedPairIdx = null; peekInfo = null; lastUndoSnap = null; swapMode = false; chaseUsed = false; seenCards = new Set();
+      if (el('restart-btn')) el('restart-btn').textContent = gameMode === 'boss' ? 'Переиграть бой' : 'Новая игра';
+      if (streak >= 3 && seats.length > 1) {
+        const lines = new Array('Осторожно, он в ударе! 🔥', 'Надо сбить ему серию!', 'Сегодня не дадим ему выиграть!');
+        setTimeout(() => sayBotPhrase(1, lines[Math.floor(Math.random() * lines.length)]), 700);
+      }
+
+
+           const count = gameMode === 'boss' ? 2 : (gameMode === 'blitz' ? blitzStage + 1 : settings.playersCount);
+      const pool = BOTS.slice().sort(() => Math.random() - 0.5);
+      seats = new Array({ name: profile.name, avatar: profile.avatar, isBot: false, hand: new Array(), out: false, phrase: null });
+      for (let i = 1; i < count; i++) {
+        const b = (gameMode === 'boss' && BOTS[activeBossIdx]) ? BOTS[activeBossIdx] : pool[i - 1];
+        seats.push({ name: (gameMode === 'boss' ? `Босс #${activeBossIdx + 1} ${b.name}` : b.name), avatar: b.avatar, take: b.take, win: b.win, lose: b.lose, isBot: true, hand: new Array(), out: false, phrase: null });
+      }
+
+
+      deck = createDeck(); trump = deck[0].suit;
+      const dRect = getDeckRect();
+      for (let r = 0; r < 6; r++) {
+        for (let s = 0; s < count; s++) {
+          const c = deck.pop(); seats[s].hand.push(c);
+          if (s === 0) queueFly(c.id, dRect, (r * count + s) * 55);
+        }
+        setTimeout(() => playSound('deal'), r * 110);
+      }
+      sortHand(seats[0].hand);
+      attackerIdx = 0; defenderIdx = 1; tosserIdx = 0; passedTosser = false;
+      el('trump-badge').textContent = trump;
+      el('trump-badge').style.color = RED_SUITS.has(trump) ? '#ff6b6b' : '#fff';
+      const modes = new Array();
+      if (settings.podkidnoy) modes.push('Подкидной');
+      if (settings.perevodnoy) modes.push('Переводной');
+      el('mode-label').textContent = `${modes.length ? modes.join(' + ') : 'Классика'} · ${settings.deckSize}`;
+      setStatus(`Ваш ход: атакуйте игрока ${seats[1].name}`);
+      render();
+      ysSdk?.features.GameplayAPI?.start();
+    }
+
+    function canBeat(atk, def) { return def.suit === atk.suit ? def.val > atk.val : (def.suit === trump && atk.suit !== trump); }
+    function tableRanks() { const s = new Set(); for (const p of pairs) { s.add(p.atk.val); if (p.def) s.add(p.def.val); } return s; }
+    function hasUndefended() { return pairs.some(p => !p.def); }
+    function undefendedCount() { return pairs.filter(p => !p.def).length; }
+    function defenderHand() { return seats[defenderIdx].hand; }
+
+    function canPlayerTransfer() {
+      if (!settings.perevodnoy || defenderIdx !== 0 || pairs.length === 0 || pairs.some(p => p.def)) return false;
+      if (seats[nextActiveSeat(0)].hand.length < pairs.length + 1) return false;
+      return seats[0].hand.some(c => c.val === pairs[0].atk.val);
+    }
+    function canPlayerToss() {
+      if (defenderIdx === 0) return false;
+      if (pairs.length === 0) return attackerIdx === 0;
+      return settings.podkidnoy && tosserIdx === 0;
+    }
+    function isCardPlayable(card) {
+      if (gameOver) return false;
+      if (defenderIdx === 0) {
+        if (transferMode && canPlayerTransfer()) return card.val === pairs[0].atk.val;
+        return pairs.some(p => !p.def && canBeat(p.atk, card));
+      } else if (canPlayerToss()) {
+        if (pairs.length === 0) return true;
+        if (pairs.length >= 6 || defenderHand().length <= undefendedCount()) return false;
+        return tableRanks().has(card.val);
+      }
+      return false;
+    }
+             function playCardAction(cardIdx, explicitPairIdx = null) {
+      if (gameOver || cardIdx === null || !seats[0].hand[cardIdx]) return;
+      if (swapMode) {
+        swapMode = false;
+        if (deck.length > 0) {
+          const oldCard = seats[0].hand[cardIdx];
+          const newCard = deck.pop();
+          deck.unshift(oldCard);
+          seats[0].hand[cardIdx] = newCard;
+          sortHand(seats[0].hand);
+          playSound('deal'); showToast('КАРТА ЗАМЕНЕНА!');
+        }
+        render(); return;
+      }
+      const card = seats[0].hand[cardIdx];
+           const snap = {
+        hand: seats[0].hand.map(c => ({ ...c })),
+        pairs: pairs.map(p => ({ atk: { ...p.atk }, def: p.def ? { ...p.def } : null })),
+        attackerIdx, defenderIdx, tosserIdx, passedTosser,
+        transfers: meta.transfers || 0, dailyTransfers: meta.dailyProg.transfers || 0
+      };
+
+      const fromRect = el('player-hand').children[cardIdx] ? el('player-hand').children[cardIdx].getBoundingClientRect() : getSeatRect(0);
+
+      if (defenderIdx === 0) {
+        if (transferMode && canPlayerTransfer() && card.val === pairs[0].atk.val && explicitPairIdx === null) {
+          stopTurnTimer();
+          const nextDef = nextActiveSeat(0);
+          transferMode = false; selectedPairIdx = null;
+          seats[0].hand.splice(cardIdx, 1); pairs.push({ atk: card, def: null });
+          lastUndoSnap = snap; queueFly(card.id, fromRect); playSound('card');
+          meta.transfers = (meta.transfers || 0) + 1; meta.dailyProg.transfers = (meta.dailyProg.transfers || 0) + 1; saveMeta();
+          attackerIdx = 0; defenderIdx = nextDef; tosserIdx = 0; passedTosser = false;
+                   showToast('ПЕРЕВОД!'); setStatus(`Вы перевели на ${seats[defenderIdx].name}!`);
+          if (gameMode === 'online') pushOnlineState({ lastToast: 'ПЕРЕВОД!' });
+          render(); scheduleBot(stepGameLoop, 500); return;
+        }
+        const pref = explicitPairIdx !== null ? explicitPairIdx : selectedPairIdx;
+        let target = (pref !== null && pairs[pref] && !pairs[pref].def && canBeat(pairs[pref].atk, card))
+          ? pairs[pref] : (explicitPairIdx === null ? pairs.find(p => !p.def && canBeat(p.atk, card)) : null);
+        if (!target) return;
+        stopTurnTimer();
+        transferMode = false; selectedPairIdx = null;
+        seats[0].hand.splice(cardIdx, 1); target.def = card;
+        lastUndoSnap = snap; queueFly(card.id, fromRect); playSound('card');
+        if (!hasUndefended()) {
+          tosserIdx = attackerIdx; passedTosser = false;
+          setStatus(tosserIdx === 0 ? `Подкиньте игроку ${seats[defenderIdx].name} или «Бито»` : `Ходит ${seats[tosserIdx].name}...`);
+          if (gameMode === 'online') pushOnlineState();
+          render(); scheduleBot(stepGameLoop, 450);
+        } else { if (gameMode === 'online') pushOnlineState(); render(); startTurnTimer(); }
+      } else if (canPlayerToss()) {
+        if ((pairs.length > 0 && !tableRanks().has(card.val)) || pairs.length >= 6 || defenderHand().length <= undefendedCount()) return;
+        stopTurnTimer();
+        seats[0].hand.splice(cardIdx, 1); pairs.push({ atk: card, def: null });
+        lastUndoSnap = snap; queueFly(card.id, fromRect); playSound('card');
+        setStatus(`Отбивается ${seats[defenderIdx].name}...`);
+        if (gameMode === 'online') pushOnlineState();
+        render(); scheduleBot(stepGameLoop, 440);
+      }
+
+    }
+
+    function setupTouchDrag(cardEl, idx) {
+      let ghost = null, startX = 0, startY = 0, moved = false;
+      cardEl.addEventListener('touchstart', (e) => { if (!gameOver) { const t = e.touches[0]; startX = t.clientX; startY = t.clientY; moved = false; } }, { passive: true });
+      cardEl.addEventListener('touchmove', (e) => {
+        if (gameOver) return;
+        const t = e.touches[0];
+        if (!moved && Math.hypot(t.clientX - startX, t.clientY - startY) < 10) return;
+        if (!moved) { moved = true; cardEl.classList.add('dragging'); ghost = cardEl.cloneNode(true); ghost.className += ' drag-ghost'; document.body.appendChild(ghost); }
+        ghost.style.left = t.clientX + 'px'; ghost.style.top = t.clientY + 'px';
+        document.querySelectorAll('.pair.drop-target').forEach(p => p.classList.remove('drop-target'));
+        const under = document.elementFromPoint(t.clientX, t.clientY);
+        const pairBox = under ? under.closest('.pair.selectable') : null;
+        if (pairBox) pairBox.classList.add('drop-target');
+      }, { passive: true });
+      cardEl.addEventListener('touchend', (e) => {
+        if (!moved) return;
+        cardEl.classList.remove('dragging'); if (ghost) { ghost.remove(); ghost = null; }
+        document.querySelectorAll('.pair.drop-target').forEach(p => p.classList.remove('drop-target'));
+        const t = e.changedTouches[0];
+        const under = document.elementFromPoint(t.clientX, t.clientY);
+        const pairBox = under ? under.closest('.pair') : null;
+        if (pairBox && pairBox.dataset.pidx !== undefined) playCardAction(idx, Number(pairBox.dataset.pidx));
+        else if (under && under.closest('#table-area')) playCardAction(idx, null);
+      });
+    }
+
+    function finishRound(defenderTook) {
+
+      const targetRect = defenderTook ? getSeatRect(defenderIdx) : el('discard-pile').getBoundingClientRect();
+           if (!defenderTook) {
+        pairs.forEach(p => { seenCards.add(p.atk.id); if (p.def) seenCards.add(p.def.id); });
+        bitoCount += pairs.length * 2; playSound('bito'); showToast('БИТО!');
+      }
+      else { showToast('БЕРУ!'); if (defenderIdx > 0 && seats[defenderIdx].isBot) sayBotPhrase(defenderIdx, seats[defenderIdx].take); }
+      animateTableOut(targetRect, () => {
+        if (defenderTook) {
+          for (const p of pairs) { seats[defenderIdx].hand.push(p.atk); if (p.def) seats[defenderIdx].hand.push(p.def); }
+          sortHand(seats[defenderIdx].hand);
+        }
+                       pairs = new Array(); selectedPairIdx = null; transferMode = false; lastUndoSnap = null; swapMode = false;
+
+
+        drawCards();
+        if (checkWin()) return;
+        attackerIdx = defenderTook ? nextActiveSeat(defenderIdx) : nextActiveSeat(defenderIdx - 1);
+        if (seats[attackerIdx].out) attackerIdx = nextActiveSeat(attackerIdx);
+        defenderIdx = nextActiveSeat(attackerIdx);
+        tosserIdx = attackerIdx; passedTosser = false;
+               setStatus(attackerIdx === 0 ? `Ваш ход: атакуйте игрока ${seats[defenderIdx].name}` : `Ходит ${seats[attackerIdx].name}...`);
+        if (gameMode === 'online') pushOnlineState({ lastToast: defenderTook ? 'БЕРУ!' : 'БИТО!' });
+        render(); if (attackerIdx !== 0) scheduleBot(stepGameLoop, 480);
+      });
+    }
+
+                function botCardScore(c) { return (c.suit === trump ? 24 : 0) + c.val; }
+    function getBotTier() {
+      if (gameMode === 'boss') return activeBossIdx === 9 ? 12 : (activeBossIdx + 1);
+      if (settings.difficulty === 'expert') return 12;
+      return settings.difficulty === 'easy' ? 1 : (settings.difficulty === 'medium' ? 5 : 9);
+    }
+    function stepGameLoop() {
+      if (gameOver || checkWin()) return;
+      const tier = getBotTier();
+      const oppHand = seats[defenderIdx] ? seats[defenderIdx].hand : new Array();
+      if (pairs.length === 0) {
+        if (attackerIdx === 0) { render(); return; }
+        const bHand = seats[attackerIdx].hand;
+        if (bHand.length === 0) { updateOutSeats(); attackerIdx = nextActiveSeat(attackerIdx); defenderIdx = nextActiveSeat(attackerIdx); return stepGameLoop(); }
+        const cnt = {}; bHand.forEach(c => cnt[c.val] = (cnt[c.val] || 0) + 1);
+        let chosen = null;
+        if (tier >= 12 && deck.length === 0) {
+          const unbeatable = bHand.filter(c => !oppHand.some(o => canBeat(c, o))).sort((a, b) => botCardScore(a) - botCardScore(b));
+          if (unbeatable.length > 0) chosen = unbeatable[0];
+        }
+        if (!chosen) {
+          const sorted = bHand.slice().sort((a, b) => {
+            if (tier <= 2) return (a.suit === trump) - (b.suit === trump) || b.val - a.val;
+            if (tier >= 12) {
+              const pA = (cnt[a.val] > 1 && a.suit !== trump) ? -25 : (a.suit === trump ? 35 : 0);
+              const pB = (cnt[b.val] > 1 && b.suit !== trump) ? -25 : (b.suit === trump ? 35 : 0);
+              return (a.val + pA) - (b.val + pB);
+            }
+            const pA = (cnt[a.val] > 1 && a.suit !== trump) ? (-10 - tier) : 0;
+            const pB = (cnt[b.val] > 1 && b.suit !== trump) ? (-10 - tier) : 0;
+            return (botCardScore(a) + pA) - (botCardScore(b) + pB);
+          });
+          chosen = tier <= 2 ? (Math.random() < 0.5 ? sorted[0] : sorted[Math.floor(Math.random() * sorted.length)]) : sorted[0];
+        }
+               lastUndoSnap = null;
+        bHand.splice(bHand.indexOf(chosen), 1); pairs = new Array({ atk: chosen, def: null });
+        queueFly(chosen.id, getSeatRect(attackerIdx)); playSound('card');
+
+        setStatus(defenderIdx === 0 ? `${seats[attackerIdx].name} атакует вас!` : `${seats[attackerIdx].name} атакует ${seats[defenderIdx].name}...`);
+        render(); if (defenderIdx !== 0) scheduleBot(stepGameLoop, 480);
+        return;
+      }
+
+            if (hasUndefended()) {
+        if (defenderIdx === 0) { render(); return; }
+        const bHand = seats[defenderIdx].hand;
+        const target = pairs.find(p => !p.def);
+        if (settings.perevodnoy && !pairs.some(p => p.def) && tier >= 4) {
+          const nextDef = nextActiveSeat(defenderIdx);
+          const sameRank = bHand.filter(c => c.val === target.atk.val).sort((a, b) => botCardScore(a) - botCardScore(b));
+          const allowTr = tier >= 12 ? (sameRank.length > 0 && (sameRank[0].suit !== trump || bHand.length > 2 || deck.length === 0)) : (tier >= 8 ? sameRank.length > 0 : (sameRank.length > 0 && (sameRank[0].suit !== trump || deck.length === 0)));
+          if (sameRank.length > 0 && allowTr && seats[nextDef].hand.length >= pairs.length + 1) {
+                        lastUndoSnap = null;
+            const chosen = sameRank[0];
+            bHand.splice(bHand.indexOf(chosen), 1); pairs.push({ atk: chosen, def: null });
+            queueFly(chosen.id, getSeatRect(defenderIdx)); playSound('card'); showToast('ПЕРЕВОД!');
+            if (nextDef === 0 && seats.length > 2) {
+              const ally = seats.findIndex((s, i) => i > 0 && i !== defenderIdx && !s.out);
+              if (ally !== -1) setTimeout(() => sayBotPhrase(ally, 'Красиво перевёл! Зажмём его!'), 350);
+            }
+            attackerIdx = defenderIdx; defenderIdx = nextDef; tosserIdx = attackerIdx; passedTosser = false;
+            setStatus(`${seats[attackerIdx].name} перевёл на ${seats[defenderIdx].name}!`);
+
+            render(); if (defenderIdx !== 0) scheduleBot(stepGameLoop, 500);
+            return;
+          }
+        }
+        let valid = bHand.filter(c => canBeat(target.atk, c)).sort((a, b) => botCardScore(a) - botCardScore(b));
+        if (tier >= 4 && tier < 8 && deck.length > 4 && valid.length > 0 && valid[0].suit === trump && valid[0].val >= 12 && pairs.length <= 2) valid = new Array();
+        if (tier >= 8 && deck.length > 2 && valid.length > 0 && valid[0].suit === trump && valid[0].val >= 11 && pairs.length === 1 && target.atk.val <= 10) valid = new Array();
+        if (tier >= 12 && deck.length > 0 && deck.length <= 3 && pairs.length === 1 && target.atk.val <= 9 && bHand.length <= 5) valid = new Array();
+        if (valid.length > 0) {
+          if (tier <= 2 && valid.length > 1) valid = new Array(valid[valid.length - 1]);
+                    lastUndoSnap = null;
+          const chosen = valid[0]; bHand.splice(bHand.indexOf(chosen), 1); target.def = chosen;
+          queueFly(chosen.id, getSeatRect(defenderIdx)); playSound('card'); render();
+
+          if (hasUndefended()) scheduleBot(stepGameLoop, 380);
+          else { tosserIdx = attackerIdx; passedTosser = false; scheduleBot(stepGameLoop, 420); }
+        } else {
+          const canChase = !chaseUsed && settings.podkidnoy && defenderIdx !== 0 && pairs.length < 6 && defenderHand().length > undefendedCount() && seats[0].hand.some(c => tableRanks().has(c.val));
+          if (canChase) {
+            chaseUsed = true;
+            sayBotPhrase(defenderIdx, seats[defenderIdx].take);
+            setStatus(`${seats[defenderIdx].name} берёт! 2.5с подкинуть вдогонку...`);
+            tosserIdx = 0; render();
+            scheduleBot(() => { if (!gameOver) finishRound(true); }, 2500);
+          } else finishRound(true);
+        }
+        return;
+      }
+
+           if (!settings.podkidnoy || pairs.length >= 6 || defenderHand().length === 0) return finishRound(false);
+      if (tosserIdx === 0) { setStatus(`Подкиньте игроку ${seats[defenderIdx].name} или нажмите «Бито»`); render(); return; }
+      const bHand = seats[tosserIdx].hand;
+      const ranks = tableRanks();
+      let tossable = bHand.filter(c => ranks.has(c.val)).sort((a, b) => botCardScore(a) - botCardScore(b));
+      if (tier <= 2) {
+        tossable = Math.random() < 0.35 ? tossable : new Array();
+      } else if (tier < 8) {
+        tossable = tossable.filter(c => c.suit !== trump || (deck.length <= 4 && c.val <= 11));
+      } else if (tier < 12) {
+        tossable = tossable.filter(c => c.suit !== trump || deck.length === 0 || (defenderHand().length <= 3 && c.val <= 12));
+      } else {
+        tossable = tossable.filter(c => c.suit !== trump || deck.length === 0 || defenderHand().length <= 4);
+      }
+           const collude = defenderIdx !== 0 && tier >= 4;
+      const maxToss = collude ? 1 : (tier <= 2 ? 1 : (tier < 8 ? 3 : 6));
+      if (tossable.length > 0 && pairs.length < maxToss && (!collude || tossable[0].val <= 9)) {
+        lastUndoSnap = null;
+        const chosen = tossable[0]; bHand.splice(bHand.indexOf(chosen), 1); pairs.push({ atk: chosen, def: null });
+        queueFly(chosen.id, getSeatRect(tosserIdx)); playSound('card');
+        if (defenderIdx === 0 && tosserIdx !== attackerIdx && Math.random() < 0.45) {
+          const whispers = new Array('Подкину под шумок!', 'Держи, братец, завалим!', 'У меня тоже такие есть, хе-хе!');
+          sayBotPhrase(tosserIdx, whispers[Math.floor(Math.random() * whispers.length)]);
+        }
+        setStatus(`${seats[tosserIdx].name} подкинул карту!`); render();
+        if (defenderIdx !== 0) scheduleBot(stepGameLoop, 460);
+      } else {
+        if (collude && pairs.length >= 1 && Math.random() < 0.35) {
+          sayBotPhrase(tosserIdx, 'Ладно, не буду валить своего.');
+        }
+
+        let nextT = nextActiveSeat(tosserIdx);
+        if (nextT === defenderIdx) nextT = nextActiveSeat(nextT);
+        if (nextT !== attackerIdx && nextT !== tosserIdx && !passedTosser) {
+          if (nextActiveSeat(nextT) === attackerIdx || (nextActiveSeat(nextT) === defenderIdx && nextActiveSeat(defenderIdx) === attackerIdx)) passedTosser = true;
+          tosserIdx = nextT;
+          if (tosserIdx === 0) { setStatus(`Подкиньте игроку ${seats[defenderIdx].name} или нажмите «Бито»`); render(); }
+          else scheduleBot(stepGameLoop, 320);
+        } else finishRound(false);
+      }
+
+
+    }
+
+    function checkWin() {
+      updateOutSeats();
+      const active = seats.map((s, idx) => ({ s, idx })).filter(x => !x.s.out);
+                    if (deck.length === 0 && active.length <= 1) {
+        gameOver = true; stopTurnTimer();
+        let bTitle = 'ПОБЕДА!', bSub = '';
+               if (active.length === 1 && active[0].idx === 0) {
+          losses++; streak = 0; playSound('lose');
+          checkTodayReset(); meta.dailyProg.games++; saveMeta();
+          localStorage.setItem('durak_losses', losses); localStorage.setItem('durak_streak', 0);
+
+          setStatus('Вы остались в дураках! Попробуйте ещё.');
+          bTitle = '😔 ВЫ В ДУРАКАХ!'; bSub = 'Не сдавайтесь, попробуйте взять реванш!';
+          const winnerSeat = seats.findIndex((s, i) => i > 0 && s.isBot && s.out);
+          if (winnerSeat !== -1) sayBotPhrase(winnerSeat, seats[winnerSeat].win);
+        } else {
+          wins++; streak++; playSound('win'); launchConfetti();
+          if (streak > bestStreak) { bestStreak = streak; localStorage.setItem('durak_best_streak', bestStreak); }
+          localStorage.setItem('durak_wins', wins); localStorage.setItem('durak_streak', streak);
+          submitLeaderboards();
+          handleVictoryRewards();
+                    if (active.length === 0) {
+            if (gameMode === 'online' && onlineBet > 0) addCoins(onlineBet);
+            setStatus('Ничья! Все вышли одновременно.'); bTitle = '🤝 НИЧЬЯ!'; bSub = 'Все вышли одновременно.';
+          }
+
+          else {
+            setStatus(`Победа! В дураках остался ${active[0].s.name}.`);
+                      bSub = `В дураках остался ${active[0].s.name}<div style="margin-top:6px;color:#fbbf24;font-weight:700;display:flex;justify-content:center;align-items:center;gap:4px;">Баланс: ${meta.coins} 🪙</div>`;
+
+            if (active[0].idx > 0 && active[0].s.isBot) sayBotPhrase(active[0].idx, active[0].s.lose);
+          }
+        }
+        updateScoreUI(); render(); ysSdk?.features.GameplayAPI?.stop();
+        if (gameMode !== 'boss' && gameMode !== 'blitz') {
+                   setTimeout(() => { el('end-title').textContent = bTitle; el('end-sub').innerHTML = bSub; el('end-banner').classList.add('open'); }, 650);
+
+        }
+        return true;
+      }
+
+      return false;
+    }
+    function setStatus(text) { el('status').textContent = text; }
+    function makeCardEl(card, isBack = false) {
+      const div = document.createElement('div');
+      div.className = 'card' + (isBack ? ' back' : (RED_SUITS.has(card.suit) ? ' red' : ''));
+      if (!isBack) div.innerHTML = `<div class="rank">${card.rank}<div class="suit-sm">${card.suit}</div></div><div class="suit">${card.suit}</div><div class="rank" style="transform:rotate(180deg)">${card.rank}<div class="suit-sm">${card.suit}</div></div>`;
+      return div;
+    }
+        function render() {
+      const tbl = el('table-area');
+      if (tbl) {
+        const isClimax = !gameOver && ((deck.length === 0 && seats[0] && seats[0].hand.length <= 2) || pairs.length >= 5);
+        tbl.classList.toggle('climax', isClimax);
+      }
+      const pPill = el('open-profile');
+      if (pPill) pPill.classList.toggle('hot-streak', streak >= 3);
+      const botsRow = el('bots-row'); botsRow.innerHTML = '';
+
+      seats.slice(1).forEach((b, idx) => {
+        const sIdx = idx + 1;
+        const isTurn = !gameOver && ((pairs.length === 0 && attackerIdx === sIdx) || (hasUndefended() && defenderIdx === sIdx) || (pairs.length > 0 && !hasUndefended() && tosserIdx === sIdx));
+        const seatDiv = document.createElement('div');
+        seatDiv.className = 'bot-seat' + (isTurn ? ' active-turn' : ''); seatDiv.dataset.sidx = sIdx;
+        const cRow = document.createElement('div'); cRow.className = 'bot-cards';
+        for (let i = 0; i < b.hand.length; i++) { const mc = document.createElement('div'); mc.className = 'mini-back'; cRow.appendChild(mc); }
+        if (peekInfo && peekInfo.seatIdx === sIdx) {
+          peekInfo.cards.forEach(pc => {
+            const pEl = document.createElement('div'); pEl.className = 'peek-card' + (RED_SUITS.has(pc.suit) ? ' red' : '');
+            pEl.textContent = pc.rank + pc.suit; cRow.appendChild(pEl);
+          });
+        }
+                      const pill = document.createElement('div'); pill.className = 'player-pill';
+        const frCls = (b.frame && b.frame !== 'none') ? ' frame-' + b.frame : '';
+        const avHtml = b.customImg ? `<img src="${b.customImg}" alt="av" />` : b.avatar;
+        pill.innerHTML = `<div class="avatar${frCls}">${avHtml}</div><span>${b.name}${b.out ? ' (вышел!)' : ` (${b.hand.length})`}</span>`;
+
+        pill.onclick = () => {
+          if (gameMode === 'online' && b.uid) openUserInfoModal(b.uid, b);
+          else openUserInfoModal(null, { name: b.name, avatar: b.avatar, isBot: true, botIdx: sIdx });
+        };
+        seatDiv.appendChild(cRow); seatDiv.appendChild(pill);
+
+        if (b.phrase) { const ph = document.createElement('div'); ph.className = 'bot-phrase'; ph.textContent = b.phrase; seatDiv.appendChild(ph); }
+        botsRow.appendChild(seatDiv);
+      });
+
+      const dWrap = el('deck-wrap'); dWrap.innerHTML = '';
+      if (deck.length > 0) {
+        const tEl = makeCardEl(deck[0], false); tEl.classList.add('trump-card'); dWrap.appendChild(tEl);
+        if (deck.length > 1) { const topEl = makeCardEl(null, true); topEl.classList.add('deck-top'); dWrap.appendChild(topEl); }
+      } else {
+        const icon = document.createElement('div'); icon.className = 'trump-icon'; icon.textContent = trump;
+        icon.style.color = RED_SUITS.has(trump) ? '#ff6b6b' : '#fff'; dWrap.appendChild(icon);
+      }
+      el('deck-count').textContent = deck.length; el('bito-count').textContent = bitoCount;
+
+      const pairsEl = el('pairs'); pairsEl.innerHTML = '';
+      if (selectedPairIdx !== null && (!pairs[selectedPairIdx] || pairs[selectedPairIdx].def)) selectedPairIdx = null;
+      pairs.forEach((p, idx) => {
+        const box = document.createElement('div'); box.className = 'pair'; box.dataset.pidx = idx;
+        const canSelect = !gameOver && defenderIdx === 0 && !p.def && !transferMode;
+        if (canSelect) box.classList.add('selectable');
+        if (selectedPairIdx === idx) box.classList.add('selected');
+        const atkEl = makeCardEl(p.atk); atkEl.classList.add('atk');
+        if (canSelect) atkEl.onclick = () => { selectedPairIdx = (selectedPairIdx === idx) ? null : idx; render(); };
+        box.appendChild(atkEl);
+        if (p.def) {
+          const defEl = makeCardEl(p.def); defEl.classList.add('def'); box.appendChild(defEl);
+          if (pendingAnims.has(p.def.id)) { const a = pendingAnims.get(p.def.id); flyElement(defEl, a.rect, a.delay); pendingAnims.delete(p.def.id); }
+        } else if (pendingAnims.has(p.atk.id)) { const a = pendingAnims.get(p.atk.id); flyElement(atkEl, a.rect, a.delay); pendingAnims.delete(p.atk.id); }
+        pairsEl.appendChild(box);
+      });
+
+      const pHandEl = el('player-hand'); pHandEl.innerHTML = '';
+                 seats[0].hand.forEach((c, idx) => {
+        const cEl = makeCardEl(c);
+        if (swapMode && !gameOver) cEl.classList.add('swap-pick');
+        cEl.onclick = () => {
+          cEl.classList.add('playable');
+          setTimeout(() => cEl.classList.remove('playable'), 220);
+          playCardAction(idx);
+        };
+        setupTouchDrag(cEl, idx); pHandEl.appendChild(cEl);
+
+        if (pendingAnims.has(c.id)) { const a = pendingAnims.get(c.id); flyElement(cEl, a.rect, a.delay); pendingAnims.delete(c.id); }
+      });
+
+           const btn = el('action-btn'), trBtn = el('transfer-btn'), jkBtn = el('jokers-btn');
+      trBtn.style.display = (!gameOver && canPlayerTransfer()) ? 'inline-block' : 'none';
+      trBtn.textContent = transferMode ? 'Отмена перевода' : 'Перевести';
+           const isOnline = gameMode === 'online';
+      jkBtn.style.display = (gameOver || isOnline) ? 'none' : 'inline-block';
+      if (el('restart-btn')) el('restart-btn').style.display = isOnline ? 'none' : 'inline-block';
+      if (el('open-bosses')) el('open-bosses').style.display = isOnline ? 'none' : 'inline-block';
+
+      jkBtn.textContent = swapMode ? 'Отмена замены' : '🃏 Джокеры';
+
+      if (gameOver) { btn.disabled = true; btn.textContent = 'Игра окончена'; }
+            else if (defenderIdx === 0) {
+        btn.disabled = !hasUndefended(); btn.textContent = 'Взять карты';
+        if (settings.perevodnoy && pairs.length > 0 && !pairs.some(p => p.def) && seats[0].hand.some(c => c.val === pairs[0].atk.val)) {
+          const nextSeat = seats[nextActiveSeat(0)];
+          if (nextSeat && nextSeat.hand.length < pairs.length + 1) {
+            setStatus(`Перевод невозможен: у ${nextSeat.name} мало карт (${nextSeat.hand.length} из ${pairs.length + 1})`);
+          }
+        }
+      }
+
+            else if (canPlayerToss() && pairs.length > 0 && !hasUndefended()) { btn.disabled = false; btn.textContent = 'Бито'; }
+      else { btn.disabled = true; btn.textContent = 'Бито'; }
+      if (!gameOver && !botTimer && ((pairs.length === 0 && attackerIdx === 0) || (hasUndefended() && defenderIdx === 0) || (pairs.length > 0 && !hasUndefended() && canPlayerToss()))) {
+        if (!turnTimerInt) startTurnTimer();
+      } else stopTurnTimer();
+    
+
+    }
+    el('action-btn').onclick = () => {
+      if (gameOver) return;
+      if (defenderIdx === 0 && hasUndefended()) finishRound(true);
+      else if (canPlayerToss() && pairs.length > 0 && !hasUndefended()) {
+        const otherTosser = seats.findIndex((s, i) => !s.out && i !== defenderIdx && i !== tosserIdx);
+        if (otherTosser !== -1 && !passedTosser) {
+          passedTosser = true; tosserIdx = otherTosser;
+          setStatus(`Подкидывает ${seats[tosserIdx].name}...`); render(); scheduleBot(stepGameLoop, 420);
+        } else finishRound(false);
+      }
+    };
+           el('transfer-btn').onclick = () => {
+      if (!canPlayerTransfer()) return;
+      const matching = seats[0].hand
+        .map((c, idx) => ({ c, idx }))
+        .filter(x => x.c.val === pairs[0].atk.val);
+      if (matching.length === 1) {
+        transferMode = true;
+        playCardAction(matching[0].idx, null);
+        return;
+      }
+      transferMode = !transferMode;
+      setStatus(transferMode ? 'Нажмите на карту того же ранга для перевода' : 'Отбивайтесь или переведите');
+      render();
+    };
+
+
+       function useJoker(cost, canUse, onActivate) {
+      if (!canUse) return showToast('Сейчас недоступно!');
+      el('jokers-modal').classList.remove('open');
+      if (meta.coins >= cost) { addCoins(-cost); onActivate(); }
+      else showRewardedAd(() => { onActivate(); });
+    }
+    function openJokersModal() {
+      if (gameOver) return;
+      updateCoinsUI();
+      const box = el('jokers-list-box'); box.innerHTML = '';
+      const hasOpp = seats.slice(1).some(o => o.hand.length > 0) && !peekInfo;
+      const items = new Array(
+        { name: '⏳ +15 сек к ходу', desc: 'Продлить таймер текущего хода', cost: 20, ok: Boolean(turnTimerInt), fn: () => { turnDeadline += 15000; showToast('+15 СЕК!'); } },
+        { name: '↩️ Вернуть карту', desc: 'Забрать обратно свой последний ход', cost: 35, ok: Boolean(lastUndoSnap), fn: () => {
+          if (botTimer) { clearTimeout(botTimer); botTimer = null; }
+          seats[0].hand = lastUndoSnap.hand; pairs = lastUndoSnap.pairs; attackerIdx = lastUndoSnap.attackerIdx;
+          defenderIdx = lastUndoSnap.defenderIdx; tosserIdx = lastUndoSnap.tosserIdx; passedTosser = lastUndoSnap.passedTosser;
+          meta.transfers = lastUndoSnap.transfers; meta.dailyProg.transfers = lastUndoSnap.dailyTransfers; saveMeta();
+          lastUndoSnap = null; showToast('КАРТА ВОЗВРАЩЕНА!'); render();
+
+        }},
+        { name: '👁 Подглядеть карты', desc: 'Увидеть 2 случайные карты соперника', cost: 45, ok: hasOpp, fn: () => {
+          const tIdx = seats.findIndex((s, i) => i > 0 && s.hand.length > 0);
+          if (tIdx === -1) return;
+          peekInfo = { seatIdx: tIdx, cards: seats[tIdx].hand.slice().sort(() => Math.random() - 0.5).slice(0, 2) };
+          showToast('ПОДГЛЯДЫВАЕМ!'); render(); setTimeout(() => { peekInfo = null; render(); }, 4000);
+        }},
+        { name: '🔄 Заменить карту', desc: 'Обменять 1 карту в руке на карту из колоды', cost: 75, ok: deck.length > 0 && seats[0].hand.length > 0, fn: () => {
+          swapMode = true; setStatus('Нажмите на карту в руке, чтобы заменить её'); render();
+        }}
+      );
+      items.forEach(it => {
+        const row = document.createElement('div'); row.className = 'joker-row';
+        row.innerHTML = `<div><strong>${it.name}</strong><br><span style="opacity:0.8;font-size:11px;">${it.desc}</span></div>`;
+        const b = document.createElement('button'); b.className = 'main-btn'; b.style.padding = '6px 9px'; b.disabled = !it.ok;
+        b.textContent = meta.coins >= it.cost ? `${it.cost} 🪙` : `🎬 За рекламу`;
+        b.onclick = () => useJoker(it.cost, it.ok, it.fn);
+        row.appendChild(b); box.appendChild(row);
+      });
+      el('jokers-modal').classList.add('open');
+    }
+    el('jokers-btn').onclick = () => { if (swapMode) { swapMode = false; render(); } else openJokersModal(); };
+    el('close-jokers').onclick = () => el('jokers-modal').classList.remove('open');
+    el('coin-badge').onclick = el('menu-coin-pill').onclick = el('free-coins-btn').onclick = () => {
+      showRewardedAd(() => { addCoins(35); showToast('+35 🪙 ПОЛУЧЕНО!'); });
+    };
+
+    el('restart-btn').onclick = () => showFullscreenAd(startGame);
+
+       const chatPop = el('chat-popover');
+    CHAT_PHRASES.forEach(txt => {
+      const b = document.createElement('button'); b.className = 'chat-chip'; b.textContent = txt;
+      b.onclick = () => {
+        chatPop.classList.remove('open'); showToast(`Вы: ${txt}`);
+        if (gameMode === 'online') { pushOnlineState({ chatMsg: txt, chatFrom: onlineRole }); return; }
+        const activeBots = seats.map((s, i) => ({ s, i })).filter(x => x.i > 0 && x.s.isBot && !x.s.out);
+
+        if (activeBots.length > 0) {
+          const first = activeBots[Math.floor(Math.random() * activeBots.length)].i;
+          const myCnt = seats[0] ? seats[0].hand.length : 0;
+          let pool = new Array('Посмотрим-посмотрим!', 'Не спеши радоваться!', 'Хе-хе, играем!', 'Ну-ну, поглядим!');
+          if (txt === 'Сдавайся!' || txt === 'Хороший ход!') {
+            pool = myCnt >= 8 ? new Array('С такой горой карт не блефуй!', 'Да у тебя полколоды в руке!') : new Array('Не пугай, ещё посмотрим!', 'Ого, сильный ход...');
+          } else if (txt === 'Ну и карты!' || txt === 'Беру!') {
+            pool = new Array('Так тебе и надо!', 'Забирай, пригодятся в хозяйстве!', 'Не прибедняйся!');
+          }
+          setTimeout(() => sayBotPhrase(first, pool[Math.floor(Math.random() * pool.length)]), 450);
+          if (activeBots.length > 1) {
+            const second = activeBots.find(x => x.i !== first).i;
+            const coReplies = new Array('Точно подметил!', 'Хе-хе, согласен!', 'Держим строй!');
+            setTimeout(() => sayBotPhrase(second, coReplies[Math.floor(Math.random() * coReplies.length)]), 1150);
+          }
+        }
+      };
+      chatPop.appendChild(b);
+    });
+
+    el('toggle-chat-btn').onclick = () => chatPop.classList.toggle('open');
+
+        function syncProfileModalUI() {
+      el('nick-input').value = draftProfile.name || '';
+      if (el('custom-id-input')) el('custom-id-input').value = getMyLbId();
+      const prev = el('profile-preview-av');
+      if (prev) {
+        prev.className = 'avatar' + (meta.activeFrame && meta.activeFrame !== 'none' ? ' frame-' + meta.activeFrame : '');
+        if (draftProfile.customImg) prev.innerHTML = `<img src="${draftProfile.customImg}" alt="preview" />`;
+        else prev.textContent = draftProfile.avatar || '😎';
+      }
+      const grid = el('avatar-grid'); grid.innerHTML = '';
+
+
+      PRESET_AVATARS.forEach(em => {
+        const btn = document.createElement('button'); btn.type = 'button';
+        btn.className = 'av-choice' + (!draftProfile.customImg && draftProfile.avatar === em ? ' active' : '');
+        btn.textContent = em;
+        btn.onclick = () => { draftProfile.avatar = em; draftProfile.customImg = null; syncProfileModalUI(); };
+        grid.appendChild(btn);
+      });
+    }
+        el('open-profile').onclick = () => {
+      draftProfile = { ...profile }; syncProfileModalUI();
+      const total = wins + losses, wr = total ? Math.round((wins / total) * 100) : 0;
+     	 
+	el('profile-stats-grid').innerHTML = `<div class="stat-box"><strong>${total}</strong><br>Сыграно игр</div><div class="stat-box"><strong>${wr}%</strong><br>Винрейт</div><div class="stat-box"><strong>${bestStreak} 🔥</strong><br>Лучшая серия</div><div class="stat-box"><strong>${meta.transfers || 0}</strong><br>Переводов</div><div class="stat-box"><strong>${meta.bossBeaten.length}/10</strong><br>Боссов побито</div><div class="stat-box"><strong>${meta.blitzCups || 0} 🏆</strong><br>Кубков Блица</div>`;
+            const fRow = el('frames-shop-row'); fRow.innerHTML = '';
+      AVATAR_FRAMES.forEach(fr => {
+        const owned = meta.ownedFrames.includes(fr.id), active = meta.activeFrame === fr.id;
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'opt-btn' + (active ? ' active' : '');
+        b.textContent = owned ? fr.name : `${fr.name} (${fr.price}🪙)`;
+        b.onclick = () => {
+          if (owned) { meta.activeFrame = fr.id; saveMeta(); renderProfileUI(); syncProfileModalUI(); fRow.querySelectorAll('.opt-btn').forEach((btn, i) => btn.classList.toggle('active', AVATAR_FRAMES[i].id === fr.id)); }
+          else if (meta.coins >= fr.price) { addCoins(-fr.price); meta.ownedFrames.push(fr.id); meta.activeFrame = fr.id; saveMeta(); renderProfileUI(); showToast('Рамка куплена!'); el('open-profile').click(); }
+          else showToast(`Нужно ${fr.price} 🪙!`);
+        };
+        fRow.appendChild(b);
+      });
+      el('profile-modal').classList.add('open');
+
+	  el('profile-modal').classList.add('open');
+	 
+    };
+
+
+    el('close-profile').onclick = () => el('profile-modal').classList.remove('open');
+    el('avatar-upload').onchange = (e) => {
+      const file = e.target.files[0]; if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas'); canvas.width = 96; canvas.height = 96;
+          const ctx = canvas.getContext('2d'), minSide = Math.min(img.width, img.height);
+          ctx.drawImage(img, (img.width - minSide) / 2, (img.height - minSide) / 2, minSide, minSide, 0, 0, 96, 96);
+          draftProfile.customImg = canvas.toDataURL('image/jpeg', 0.8); syncProfileModalUI();
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    };
+    el('save-profile').onclick = () => {
+      profile.name = el('nick-input').value.trim() || 'Игрок'; profile.avatar = draftProfile.avatar; profile.customImg = draftProfile.customImg;
+      localStorage.setItem('durak_profile', JSON.stringify(profile));
+      if (seats[0]) { seats[0].name = profile.name; seats[0].avatar = profile.avatar; }
+      renderProfileUI(); render(); el('profile-modal').classList.remove('open');
+    };
+
+        if (!meta.ownedThemes) meta.ownedThemes = new Array();
+    function checkThemeState(t, prefix) {
+      const key = prefix + '_' + t.id;
+      if (t.type === 'coins') {
+        const owned = meta.ownedThemes.includes(key);
+        return { unlocked: owned, buyable: !owned, label: owned ? 'Куплено' : `Купить: ${t.price} 🪙` };
+      }
+      if (t.type === 'streak') return { unlocked: bestStreak >= t.req, label: bestStreak >= t.req ? 'Открыто' : `Серия: ${t.req} 🔥` };
+      if (t.type === 'blitz') return { unlocked: (meta.blitzCups || 0) >= t.req, label: (meta.blitzCups || 0) >= t.req ? 'Открыто' : `Блиц-кубков: ${t.req} 🏆` };
+      if (t.type === 'bosses') return { unlocked: meta.bossBeaten.length >= t.req, label: meta.bossBeaten.length >= t.req ? 'Открыто' : `Боссов: ${t.req}/10 👹` };
+      if (t.type === 'transfers') return { unlocked: (meta.transfers || 0) >= t.req, label: (meta.transfers || 0) >= t.req ? 'Открыто' : `Переводов: ${t.req}` };
+      return { unlocked: wins >= t.req, label: wins >= t.req ? 'Открыто' : `Побед: ${t.req}` };
+    }
+        let thKind = 'felt', thSrc = 'ach', thPage = 0;
+    function renderThemesModal() {
+      el('th-tab-felt').classList.toggle('active', thKind === 'felt');
+      el('th-tab-back').classList.toggle('active', thKind === 'back');
+      el('th-src-ach').classList.toggle('active', thSrc === 'ach');
+      el('th-src-shop').classList.toggle('active', thSrc === 'shop');
+
+      const fullList = thKind === 'felt' ? FELT_THEMES : BACK_THEMES;
+      const filtered = fullList.filter(t => thSrc === 'shop' ? t.type === 'coins' : t.type !== 'coins');
+      const perPage = 6;
+      const maxPages = Math.max(1, Math.ceil(filtered.length / perPage));
+      if (thPage >= maxPages) thPage = maxPages - 1;
+      if (thPage < 0) thPage = 0;
+
+      const grid = el('themes-page-grid');
+      grid.innerHTML = '';
+      const slice = filtered.slice(thPage * perPage, (thPage + 1) * perPage);
+      const prefix = thKind === 'felt' ? 'f' : 'b';
+
+      slice.forEach(t => {
+        const st = checkThemeState(t, prefix);
+        const isActive = (thKind === 'felt' ? settings.felt : settings.back) === t.id;
+        const div = document.createElement('div');
+        div.className = 'theme-item' + (isActive ? ' active' : '') + (!st.unlocked && !st.buyable ? ' locked' : '');
+        const swatchStyle = thKind === 'felt'
+          ? `background:radial-gradient(circle at top,${t.top},${t.bot})`
+          : `background:repeating-linear-gradient(45deg,${t.c1} 0 6px,${t.c2} 6px 12px);border-color:${t.br}`;
+        div.innerHTML = `<div class="theme-swatch" style="${swatchStyle}"></div><div>${t.name}</div><div class="theme-req" style="${st.buyable ? 'color:#fbbf24;font-weight:700;' : ''}">${st.label}</div>`;
+        div.onclick = () => {
+          if (st.unlocked) {
+            if (thKind === 'felt') settings.felt = t.id; else settings.back = t.id;
+            localStorage.setItem('durak_settings', JSON.stringify(settings));
+            applyThemes(); if (thKind === 'back') render(); renderThemesModal();
+          } else if (st.buyable) {
+            if (meta.coins >= t.price) {
+              addCoins(-t.price); meta.ownedThemes.push(prefix + '_' + t.id);
+              if (thKind === 'felt') settings.felt = t.id; else settings.back = t.id;
+              localStorage.setItem('durak_settings', JSON.stringify(settings));
+              applyThemes(); if (thKind === 'back') render();
+              showToast(`Куплено: ${t.name}!`); renderThemesModal();
+            } else showToast(`Нужно ${t.price} 🪙!`);
+          }
+        };
+        grid.appendChild(div);
+      });
+
+      el('th-page-info').textContent = `Стр. ${thPage + 1} / ${maxPages}`;
+      el('th-prev-page').disabled = thPage === 0;
+      el('th-next-page').disabled = thPage >= maxPages - 1;
+    }
+
+    el('th-tab-felt').onclick = () => { thKind = 'felt'; thPage = 0; renderThemesModal(); };
+    el('th-tab-back').onclick = () => { thKind = 'back'; thPage = 0; renderThemesModal(); };
+    el('th-src-ach').onclick = () => { thSrc = 'ach'; thPage = 0; renderThemesModal(); };
+    el('th-src-shop').onclick = () => { thSrc = 'shop'; thPage = 0; renderThemesModal(); };
+    el('th-prev-page').onclick = () => { if (thPage > 0) { thPage--; renderThemesModal(); } };
+    el('th-next-page').onclick = () => { thPage++; renderThemesModal(); };
+
+
+    el('open-themes').onclick = () => { renderThemesModal(); el('themes-modal').classList.add('open'); };
+    el('close-themes').onclick = () => el('themes-modal').classList.remove('open');
+
+    function syncSettingsUI() {
+      document.querySelectorAll('.opt-row[data-setting]').forEach(row => {
+        const key = row.dataset.setting;
+        row.querySelectorAll('.opt-btn').forEach(b => b.classList.toggle('active', String(draftSettings[key]) === b.dataset.val));
+      });
+      el('toggle-podkidnoy').classList.toggle('active', draftSettings.podkidnoy);
+      el('toggle-perevodnoy').classList.toggle('active', draftSettings.perevodnoy);
+            el('toggle-sound').classList.toggle('active', draftSettings.sound === 'on');
+      el('toggle-sound').textContent = draftSettings.sound === 'on' ? 'Звук: Вкл' : 'Звук: Выкл';
+      el('toggle-speed').classList.toggle('active', draftSettings.turbo);
+      el('toggle-speed').textContent = draftSettings.turbo ? 'Темп: Турбо' : 'Темп: Обычный';
+    }
+    document.querySelectorAll('.opt-row[data-setting] .opt-btn').forEach(btn => {
+      btn.onclick = () => {
+        const key = btn.parentElement.dataset.setting;
+        draftSettings[key] = (key === 'deckSize' || key === 'playersCount') ? Number(btn.dataset.val) : btn.dataset.val;
+        syncSettingsUI();
+      };
+    });
+    el('toggle-podkidnoy').onclick = () => { if (draftSettings.podkidnoy && !draftSettings.perevodnoy) return showToast('Нужен хотя бы 1 режим!'); draftSettings.podkidnoy = !draftSettings.podkidnoy; syncSettingsUI(); };
+    el('toggle-perevodnoy').onclick = () => { if (draftSettings.perevodnoy && !draftSettings.podkidnoy) return showToast('Нужен хотя бы 1 режим!'); draftSettings.perevodnoy = !draftSettings.perevodnoy; syncSettingsUI(); };
+    el('toggle-sound').onclick = () => { draftSettings.sound = draftSettings.sound === 'on' ? 'off' : 'on'; syncSettingsUI(); };
+    el('toggle-speed').onclick = () => { draftSettings.turbo = !draftSettings.turbo; el('toggle-speed').classList.toggle('active', draftSettings.turbo); el('toggle-speed').textContent = draftSettings.turbo ? 'Темп: Турбо' : 'Темп: Обычный'; };
+
+
+       el('open-settings').onclick = () => {
+      draftSettings = { ...settings }; syncSettingsUI();
+      const inMenu = !el('main-menu').classList.contains('hidden');
+      const isOnlineMatch = gameMode === 'online' && !inMenu;
+      el('settings-modal').querySelectorAll('.opt-group').forEach((g, idx) => {
+        const lock = isOnlineMatch && idx < 4;
+        g.style.opacity = lock ? '0.45' : '1';
+        g.style.pointerEvents = lock ? 'none' : 'auto';
+      });
+      el('toggle-speed').style.display = isOnlineMatch ? 'none' : 'inline-block';
+      el('apply-settings').textContent = isOnlineMatch ? 'Сохранить звук' : 'Применить и начать';
+      el('settings-modal').classList.add('open');
+    };
+    el('close-settings').onclick = () => el('settings-modal').classList.remove('open');
+    el('apply-settings').onclick = () => {
+      settings = { ...draftSettings }; localStorage.setItem('durak_settings', JSON.stringify(settings));
+      el('settings-modal').classList.remove('open');
+      const inMenu = !el('main-menu').classList.contains('hidden');
+      if (gameMode === 'online' && !inMenu) showToast('Настройки звука сохранены');
+      else startGame();
+    };
+
+
+    if (window.YaGames) {
+            YaGames.init().then(ysdk => {
+        ysSdk = ysdk;
+        ysdk.getLeaderboards().then(lb => { lbInst = lb; submitLeaderboards(); }).catch(() => {});
+        if (ysdk.environment?.i18n?.lang) document.documentElement.lang = ysdk.environment.i18n.lang;
+
+               ysdk.getPlayer().then(p => {
+          ysPlayer = p;
+          if (!localStorage.getItem('durak_profile') && p.getName()) { profile.name = p.getName(); renderProfileUI(); }
+          p.getData().then(d => {
+            const hasMoreProgress = d && (d.wins > wins || (d.meta && ((d.meta.coins || 0) > meta.coins || (d.meta.bossBeaten && d.meta.bossBeaten.length > meta.bossBeaten.length))));
+            if (hasMoreProgress) { wins = d.wins || wins; losses = d.losses || losses; streak = d.streak || 0; bestStreak = Math.max(bestStreak, d.bestStreak || 0); if (d.meta) meta = { ...meta, ...d.meta }; renderProfileUI(); updateScoreUI(); syncMainMenuUI(); }
+          }).catch(() => {});
+        }).catch(() => {});
+        syncMainMenuUI(); ysdk.features.LoadingAPI?.ready();
+
+      }).catch(() => startGame());
+    } else startGame();
+	    function openRanksModal() {
+      let curIdx = 0;
+      RANKS_LIST.forEach((r, idx) => { if (wins >= r.req) curIdx = idx; });
+      const curRank = RANKS_LIST[curIdx];
+      const nextRank = RANKS_LIST[curIdx + 1];
+
+      const sumEl = el('rank-modal-summary');
+      const fillEl = el('rank-bar-fill');
+      if (nextRank) {
+        const span = nextRank.req - curRank.req;
+        const done = wins - curRank.req;
+        const pct = Math.min(100, Math.max(0, Math.round((done / span) * 100)));
+        sumEl.textContent = `Текущее: ${curRank.title} · До «${nextRank.title}»: ещё ${nextRank.req - wins} побед`;
+        fillEl.style.width = pct + '%';
+      } else {
+        sumEl.textContent = `Достигнуто высшее звание: ${curRank.title} (${wins} побед)!`;
+        fillEl.style.width = '100%';
+      }
+
+      const listEl = el('ranks-list-box');
+      listEl.innerHTML = '';
+      RANKS_LIST.forEach((r, idx) => {
+        const unlocked = wins >= r.req;
+        const isCurrent = idx === curIdx;
+        const row = document.createElement('div');
+        row.className = 'rank-row' + (isCurrent ? ' current' : '') + (!unlocked ? ' locked' : '');
+        const statusText = isCurrent
+          ? '⭐ Текущее'
+          : (unlocked ? `✅ Открыто (${r.req} побед)` : `🔒 Нужно побед: ${r.req} (ещё ${r.req - wins})`);
+        row.innerHTML = `<span>${idx + 1}. ${r.title}</span><span style="font-size:12px;">${statusText}</span>`;
+        listEl.appendChild(row);
+      });
+
+      el('ranks-modal').classList.add('open');
+    }
+
+    el('rank-badge').onclick = (e) => {
+      e.stopPropagation();
+      document.querySelectorAll('.info-tip.show-tip').forEach(x => x.classList.remove('show-tip'));
+      openRanksModal();
+    };
+       el('close-ranks').onclick = () => el('ranks-modal').classList.remove('open');
+
+            function getMyLbId() {
+      if (meta.customUid) return meta.customUid;
+      let uid = localStorage.getItem('durak_uid');
+      if (!uid) {
+        uid = String(Math.floor(100000 + Math.random() * 900000));
+        localStorage.setItem('durak_uid', uid);
+      }
+      meta.customUid = uid;
+      return uid;
+    }
+
+
+       function submitLeaderboards() {
+      const uid = getMyLbId();
+           fbReq(`leaderboard/${uid}`, 'PUT', {
+        name: profile.name || 'Игрок', avatar: profile.avatar || '😎', customImg: profile.customImg || null,
+        frame: meta.activeFrame || 'none', wins: wins || 0, losses: losses || 0,
+
+        streak: bestStreak || 0, bosses: meta.bossBeaten.length || 0,
+        cups: meta.blitzCups || 0, ts: Date.now()
+      }).catch(() => {});
+
+    }
+
+    function renderLeaderboard() {
+      const box = el('lb-list-box');
+      const myUid = getMyLbId();
+      el('lb-tab-wins').classList.toggle('active', currentLbTab === 'wins');
+      el('lb-tab-streak').classList.toggle('active', currentLbTab === 'streak');
+      box.innerHTML = '<div style="text-align:center;opacity:0.7;padding:20px;font-size:12px;">Загрузка общего рейтинга...</div>';
+      submitLeaderboards();
+      fbReq('leaderboard').then(data => {
+        box.innerHTML = '';
+        const all = Object.keys(data || {}).map(k => ({ id: k, ...Reflect.get(data, k) }));
+        all.sort((a, b) => currentLbTab === 'wins' ? ((b.wins || 0) - (a.wins || 0)) : ((b.streak || 0) - (a.streak || 0)));
+        if (!all.length) {
+          box.innerHTML = '<div style="text-align:center;opacity:0.7;padding:20px;font-size:12px;">Пока нет записей!</div>';
+          return;
+        }
+        all.forEach((item, idx) => {
+          const isMe = item.id === myUid;
+          const score = currentLbTab === 'wins' ? (item.wins || 0) : (item.streak || 0);
+                  const row = document.createElement('div');
+          row.className = 'lb-row' + (isMe ? ' me' : '');
+          row.style.cursor = 'pointer';
+          row.innerHTML = `<span>${idx + 1}. ${item.avatar || '😎'} ${item.name || 'Игрок'}${isMe ? ' (Вы)' : ''}</span><span>${score}${currentLbTab === 'streak' ? ' 🔥' : ''}</span>`;
+          row.onclick = () => isMe ? el('open-profile').click() : openUserInfoModal(item.id, item);
+          box.appendChild(row);
+
+        });
+      }).catch(() => {
+        const myVal = currentLbTab === 'wins' ? wins : bestStreak;
+        box.innerHTML = `<div class="lb-row me"><span>1. ${profile.name} (Вы)</span><span>${myVal}</span></div>`;
+      });
+    }
+
+
+    el('open-lb').onclick = () => { el('lb-modal').classList.add('open'); renderLeaderboard(); };
+    el('close-lb').onclick = () => el('lb-modal').classList.remove('open');
+    el('lb-tab-wins').onclick = () => { currentLbTab = 'wins'; renderLeaderboard(); };
+    el('lb-tab-streak').onclick = () => { currentLbTab = 'streak'; renderLeaderboard(); };
+
+    const BASE_ACHS = new Array(
+      { id: 'w1', title: 'Первая кровь', desc: 'Одержать 1 победу', check: () => wins >= 1 },
+      { id: 's3', title: 'В ударе', desc: 'Серия из 3 побед подряд', check: () => bestStreak >= 3 },
+      { id: 'tr5', title: 'Мастер перевода', desc: 'Сделать 5 переводов', check: () => (meta.transfers || 0) >= 5 },
+      { id: 'bl1', title: 'Чемпион Блица', desc: 'Пройти Блиц-турнир', check: () => (meta.blitzCups || 0) >= 1 },
+      { id: 'allb', title: 'Покоритель стола', desc: 'Победить всех 10 ботов', check: () => meta.bossBeaten.length >= 10 }
+    );
+    function checkTodayReset() {
+      const today = new Date().toDateString();
+      if (meta.dailyDate !== today) { meta.dailyDate = today; meta.dailyDone = new Array(); meta.dailyProg = { wins: 0, transfers: 0, games: 0 }; }
+    }
+    function unlockAch(id, label) { if (!meta.achs.includes(id)) { meta.achs.push(id); showToast(`🎖 Ачивка: ${label}`); } }
+        function handleVictoryRewards() {
+      checkTodayReset(); meta.dailyProg.wins++; meta.dailyProg.games++;
+                 const diffMult = settings.difficulty === 'easy' ? 0.6 : (settings.difficulty === 'hard' ? 1.5 : (settings.difficulty === 'expert' ? 2.2 : 1));
+      let earned = Math.max(5, Math.round(15 * diffMult));
+      if (gameMode === 'boss' && activeBossIdx >= 0) {
+        const firstTime = !meta.bossBeaten.includes(activeBossIdx);
+        const fullReward = Math.round((BOSS_REWARDS[activeBossIdx] || 10) * diffMult);
+        earned = firstTime ? fullReward : Math.max(3, Math.floor(fullReward / 2));
+        if (firstTime) meta.bossBeaten.push(activeBossIdx);
+        meta.bossWins[activeBossIdx] = (meta.bossWins[activeBossIdx] || 0) + 1;
+        unlockAch('boss_' + activeBossIdx, `Побеждён ${BOTS[activeBossIdx].name}`);
+        showToast(`БОСС ПОВЕРЖЕН! +${earned} 🪙`);
+        if (activeBossIdx + 1 < BOTS.length) {
+          setTimeout(() => {
+            if (gameMode !== 'boss') return;
+            activeBossIdx++;
+            settings.difficulty = activeBossIdx < 3 ? 'easy' : (activeBossIdx < 7 ? 'medium' : (activeBossIdx === 9 ? 'expert' : 'hard'));
+            startGame();
+          }, 1600);
+        } else {
+          setTimeout(() => showToast('👑 ВСЕ 10 БОССОВ ПОБЕЖДЕНЫ!'), 1400);
+        }
+           } else if (gameMode === 'online') {
+        earned = onlineBet > 0 ? (onlineBet * 2) : 25;
+        showToast(`ОНЛАЙН ПОБЕДА! +${earned} 🪙`);
+      } else if (gameMode === 'blitz') {
+        if (blitzStage < 3) { blitzStage++; earned = Math.round(10 * diffMult); showToast(`Раунд ${blitzStage}/3! +${earned} 🪙`); setTimeout(startGame, 1300); }
+        else { meta.blitzCups = (meta.blitzCups || 0) + 1; wins += 2; earned = Math.round(75 * diffMult); showToast(`🏆 ТУРНИР ПРОЙДЕН! +${earned} 🪙`); }
+      }
+
+      addCoins(earned);
+      if (gameMode === 'classic') showToast(`ПОБЕДА! +${earned} 🪙`);
+
+      BASE_ACHS.forEach(a => { if (a.check()) unlockAch(a.id, a.title); });
+      saveMeta(); updateScoreUI(); syncMainMenuUI();
+    }
+
+    function syncMainMenuUI() {
+      el('menu-rank-line').textContent = `${el('rank-badge').textContent} · Побед: ${wins}`;
+      el('menu-boss-prog').textContent = `Побеждено: ${meta.bossBeaten.length} из 10`;
+      const m = new Array(); if (settings.podkidnoy) m.push('Подкидной'); if (settings.perevodnoy) m.push('Переводной');
+      el('menu-classic-desc').textContent = `${m.join(' + ')} · ${settings.deckSize} карт · ${settings.playersCount} игр.`;
+    }
+    function openBossesModal() {
+      const box = el('bosses-list-box'); box.innerHTML = '';
+      BOTS.forEach((b, idx) => {
+        const beaten = meta.bossBeaten.includes(idx), unlocked = idx === 0 || meta.bossBeaten.includes(idx - 1);
+               const diffName = idx < 3 ? 'Лёгкий' : (idx < 7 ? 'Средний' : (idx === 9 ? '💀 Эксперт' : 'Сложный'));
+        const row = document.createElement('div'); row.className = 'boss-card' + (beaten ? ' beaten' : '') + (!unlocked ? ' locked' : '');
+        const rew = BOSS_REWARDS[idx] || 10;
+        row.innerHTML = `<div><strong>#${idx + 1} ${b.avatar} ${b.name}</strong> <span style="color:#fbbf24;">(+${beaten ? Math.floor(rew/2) : rew} 🪙)</span><br><span style="opacity:0.8">${diffName} · Побед: ${meta.bossWins[idx] || 0} ${beaten ? '· 🎖' : ''}</span></div>`;
+
+        const btn = document.createElement('button'); btn.className = 'main-btn'; btn.style.padding = '5px 9px';
+        btn.textContent = unlocked ? (beaten ? 'Реванш' : 'Бой!') : '🔒'; btn.disabled = !unlocked;
+        btn.onclick = () => { gameMode = 'boss'; activeBossIdx = idx; settings.difficulty = idx < 3 ? 'easy' : (idx < 7 ? 'medium' : (idx === 9 ? 'expert' : 'hard')); el('bosses-modal').classList.remove('open'); el('main-menu').classList.add('hidden'); startGame(); };
+
+        row.appendChild(btn); box.appendChild(row);
+      });
+      el('bosses-modal').classList.add('open');
+    }
+    function openAchModal() {
+      const box = el('ach-list-box'); box.innerHTML = '';
+      BASE_ACHS.forEach(a => { const ok = meta.achs.includes(a.id); box.innerHTML += `<div class="rank-row ${ok ? 'current' : 'locked'}"><span>🎖 ${a.title}<br><small style="opacity:0.8">${a.desc}</small></span><span>${ok ? '✅' : '🔒'}</span></div>`; });
+      BOTS.forEach((b, i) => { const ok = meta.achs.includes('boss_' + i); box.innerHTML += `<div class="rank-row ${ok ? 'current' : 'locked'}"><span>${b.avatar} Гроза: ${b.name}<br><small style="opacity:0.8">Победить бота #${i + 1}</small></span><span>${ok ? '✅' : '🔒'}</span></div>`; });
+      el('ach-modal').classList.add('open');
+    }
+    function openQuestsModal() {
+      checkTodayReset(); const today = new Date().toDateString(), lBox = el('lucky-card-box');
+      if (meta.luckyDate !== today) {
+        lBox.innerHTML = `<button class="main-btn" id="draw-lucky-btn">🃏 Вытянуть Счастливую карту дня (+1 победа)</button>`;
+        el('draw-lucky-btn').onclick = () => { meta.luckyDate = today; wins++; saveMeta(); updateScoreUI(); syncMainMenuUI(); showToast('🍀 +1 победа к званию!'); openQuestsModal(); };
+      } else lBox.innerHTML = `<div class="badge">🍀 Счастливая карта дня уже получена!</div>`;
+           const qBox = el('quests-list-box');
+      const qs = new Array(
+        { t: 'Одержать 2 победы сегодня', p: meta.dailyProg.wins, g: 2 },
+        { t: 'Сыграть 3 партии сегодня', p: meta.dailyProg.games, g: 3 },
+        { t: 'Сделать 2 перевода', p: meta.dailyProg.transfers, g: 2 }
+      );
+
+      qBox.innerHTML = qs.map(q => `<div class="rank-row ${q.p >= q.g ? 'current' : ''}"><span>${q.t}</span><span>${Math.min(q.p, q.g)}/${q.g} ${q.p >= q.g ? '✅' : ''}</span></div>`).join('');
+      el('quests-modal').classList.add('open');
+    }
+          async function refreshOnlineRooms() {
+      const box = el('online-rooms-list');
+      if (!box) return;
+      if (el('online-my-coins')) el('online-my-coins').textContent = `Баланс: ${meta.coins} 🪙`;
+           const data = await fbReq('rooms').catch(() => null);
+      box.innerHTML = '';
+      const myUid = getMyLbId();
+      const allRooms = Object.keys(data || {}).map(k => ({ code: k, ...Reflect.get(data, k) }));
+      allRooms.forEach(r => {
+        const stale = (Date.now() - (r.hostPing || 0)) > 25000;
+        const myOld = r.host?.uid === myUid && r.code !== onlineRoomId && r.status === 'waiting';
+        if (stale || myOld) fbReq(`rooms/${r.code}`, 'DELETE').catch(() => {});
+      });
+           const list = allRooms.filter(r => r.status === 'waiting' && (Date.now() - (r.hostPing || 0)) <= 25000 && !(r.host?.uid === myUid && r.code !== onlineRoomId));
+      if (!list.length) {
+        box.innerHTML = '<div style="text-align:center;opacity:0.65;padding:14px;font-size:11px;">Нет открытых столов. Создайте свой!</div>';
+        return;
+      }
+      list.forEach(r => {
+        const isMine = r.host?.uid === myUid || r.code === onlineRoomId;
+
+        const cfg = r.cfg || { podkidnoy: true, perevodnoy: false, deckSize: 36, bet: 0 };
+        const mTxt = (cfg.podkidnoy && cfg.perevodnoy) ? 'Подк+Перев' : (cfg.perevodnoy ? 'Переводной' : 'Подкидной');
+        const betTxt = cfg.bet > 0 ? ` · 🪙 ${cfg.bet}` : ' · Бесплатно';
+        const row = document.createElement('div'); row.className = 'boss-card'; row.style.marginBottom = '4px';
+        row.innerHTML = `<div><strong>${r.host?.avatar || '😎'} ${r.host?.name || 'Игрок'}</strong> <span style="opacity:0.7;">#${r.code}</span><br><span style="font-size:11px;opacity:0.85;">${mTxt} · ${cfg.deckSize}к${betTxt}</span></div>`;
+        const b = document.createElement('button'); b.className = 'main-btn'; b.style.padding = '5px 10px'; b.style.minHeight = '32px';
+        b.textContent = isMine ? 'Ваш стол' : 'Войти';
+        b.disabled = isMine;
+        if (!isMine) b.onclick = () => joinOnlineRoom(r.code);
+        row.appendChild(b); box.appendChild(row);
+      });
+    }
+
+    let isCreatingRoom = false;
+    async function createOnlineRoom(customCode = null) {
+      if (isCreatingRoom) return;
+      if (onlineCfg.bet > 0 && meta.coins < onlineCfg.bet) return setOnlineBox(`❌ Не хватает монет (нужно ${onlineCfg.bet} 🪙)`);
+      isCreatingRoom = true;
+      const cBtn = el('create-room-btn');
+      if (cBtn) cBtn.disabled = true;
+      try {
+        stopOnlinePoll();
+        if (onlineRole === 'host' && onlineRoomId) await fbReq(`rooms/${onlineRoomId}`, 'DELETE').catch(() => {});
+
+      const code = customCode || String(Math.floor(1000 + Math.random() * 9000));
+      onlineRole = 'host'; onlineRoomId = code; onlineLastVer = -1;
+      setOnlineBox(`⏳ Стол <strong>#${code}</strong> открыт в списке! Ждём соперника...`);
+      await fbReq(`rooms/${code}`, 'PUT', {
+        status: 'waiting', ver: 0, hostPing: Date.now(), guestPing: 0,
+        cfg: { ...onlineCfg }, host: { uid: getMyLbId(), name: profile.name, avatar: profile.avatar, frame: meta.activeFrame || 'none' }, guest: null
+      });
+      refreshOnlineRooms();
+           onlinePollInt = setInterval(async () => {
+        const room = await fbReq(`rooms/${code}`).catch(() => null);
+        if (!room) return;
+        if (room.status === 'declined') {
+          stopOnlinePoll();
+          await fbReq(`rooms/${code}`, 'DELETE').catch(() => {});
+          onlineRoomId = null; onlineRole = null;
+          setOnlineBox('❌ Друг отклонил приглашение на дуэль');
+          showToast('❌ Вызов отклонён');
+          refreshOnlineRooms();
+          return;
+        }
+        await fbReq(`rooms/${code}/hostPing`, 'PUT', Date.now()).catch(() => {});
+        if (room.status === 'playing' && room.guest) {
+
+                   stopOnlinePoll(); stopOnlineLobby();
+          el('online-modal')?.classList.remove('open');
+          el('main-menu')?.classList.add('hidden');
+          startOnlineHostGame(room.guest, room.cfg || onlineCfg);
+        }
+        }, 900);
+      } finally {
+        isCreatingRoom = false;
+        if (cBtn) cBtn.disabled = false;
+      }
+    }
+
+    async function joinOnlineRoom(code) {
+      const room = await fbReq(`rooms/${code}`).catch(() => null);
+      if (!room || room.status !== 'waiting') return setOnlineBox('❌ Комната не найдена или уже занята!');
+      if (room.host?.uid === getMyLbId()) return setOnlineBox('❌ Нельзя войти в свой же стол!');
+
+      const cfg = room.cfg || { podkidnoy: true, perevodnoy: false, deckSize: 36, bet: 0 };
+      if (cfg.bet > 0 && meta.coins < cfg.bet) return setOnlineBox(`❌ Для входа нужно ${cfg.bet} 🪙!`);
+      stopOnlinePoll(); stopOnlineLobby();
+      if (onlineRole === 'host' && onlineRoomId) await fbReq(`rooms/${onlineRoomId}`, 'DELETE').catch(() => {});
+      if (cfg.bet > 0) addCoins(-cfg.bet);
+      onlineBet = cfg.bet || 0;
+      settings.podkidnoy = cfg.podkidnoy; settings.perevodnoy = cfg.perevodnoy; settings.deckSize = cfg.deckSize;
+      gameMode = 'online'; gameOver = false; seats = new Array();
+      onlineRole = 'guest'; onlineRoomId = code; onlineLastVer = -1;
+           await fbReq(`rooms/${code}`, 'PATCH', {
+        status: 'playing', guestPing: Date.now(),
+        guest: { uid: getMyLbId(), name: profile.name, avatar: profile.avatar, frame: meta.activeFrame || 'none' }
+      });
+
+      el('online-modal')?.classList.remove('open');
+      el('main-menu')?.classList.add('hidden');
+      pollOnlineState();
+      onlinePollInt = setInterval(pollOnlineState, 750);
+      return true;
+    }
+
+
+          function syncOnlineCfgUI() {
+      el('onl-podk')?.classList.toggle('active', onlineCfg.podkidnoy);
+      el('onl-perev')?.classList.toggle('active', onlineCfg.perevodnoy);
+      el('onl-deck-row')?.querySelectorAll('.opt-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.val) === onlineCfg.deckSize));
+      el('onl-bet-row')?.querySelectorAll('.opt-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.val) === onlineCfg.bet));
+    }
+    if (el('onl-podk')) el('onl-podk').onclick = () => {
+      if (onlineCfg.podkidnoy && !onlineCfg.perevodnoy) return showToast('Нужен хотя бы 1 режим!');
+      onlineCfg.podkidnoy = !onlineCfg.podkidnoy; syncOnlineCfgUI();
+    };
+    if (el('onl-perev')) el('onl-perev').onclick = () => {
+      if (onlineCfg.perevodnoy && !onlineCfg.podkidnoy) return showToast('Нужен хотя бы 1 режим!');
+      onlineCfg.perevodnoy = !onlineCfg.perevodnoy; syncOnlineCfgUI();
+    };
+    el('onl-deck-row')?.querySelectorAll('.opt-btn').forEach(b => {
+      b.onclick = () => { onlineCfg.deckSize = Number(b.dataset.val); syncOnlineCfgUI(); };
+    });
+    el('onl-bet-row')?.querySelectorAll('.opt-btn').forEach(b => {
+      b.onclick = () => { onlineCfg.bet = Number(b.dataset.val); syncOnlineCfgUI(); };
+    });
+
+    if (el('open-online-menu')) el('open-online-menu').onclick = () => {
+      stopOnlinePoll(); stopOnlineLobby(); onlineRole = null; onlineRoomId = null;
+      syncOnlineCfgUI();
+      setOnlineBox('Выберите открытый стол или создайте свой');
+      el('online-modal')?.classList.add('open');
+      refreshOnlineRooms();
+      onlineLobbyInt = setInterval(refreshOnlineRooms, 1600);
+    };
+    let lastInvitedUid = null;
+    if (el('close-online')) el('close-online').onclick = async () => {
+      stopOnlinePoll(); stopOnlineLobby();
+      if (onlineRole === 'host' && onlineRoomId) await fbReq(`rooms/${onlineRoomId}`, 'DELETE').catch(() => {});
+      if (lastInvitedUid) { await fbReq(`invites/${lastInvitedUid}`, 'DELETE').catch(() => {}); lastInvitedUid = null; }
+      onlineRole = null; onlineRoomId = null;
+      el('online-modal')?.classList.remove('open');
+    };
+    if (el('create-room-btn')) el('create-room-btn').onclick = () => createOnlineRoom();
+    if (el('join-room-btn')) el('join-room-btn').onclick = () => {
+      const code = el('room-code-input')?.value.trim() || '';
+      if (code.length === 4) joinOnlineRoom(code);
+      else setOnlineBox('Введите 4 цифры кода стола');
+    };
+
+
+    function pushOnlineState(extra = {}) {
+      if (gameMode !== 'online' || !onlineRoomId) return;
+      const newVer = Math.max(Date.now(), onlineLastVer + 1);
+      onlineLastVer = newVer;
+      const isHost = onlineRole === 'host';
+      const payload = {
+        ver: newVer,
+        from: onlineRole,
+        deck, trump, pairs, bitoCount, gameOver,
+        attackerIdx: isHost ? attackerIdx : (1 - attackerIdx),
+        defenderIdx: isHost ? defenderIdx : (1 - defenderIdx),
+        tosserIdx: isHost ? tosserIdx : (1 - tosserIdx),
+        passedTosser,
+        hostHand: isHost ? seats[0].hand : seats[1].hand,
+        guestHand: isHost ? seats[1].hand : seats[0].hand,
+        ...extra
+      };
+      fbReq(`rooms/${onlineRoomId}/state`, 'PUT', payload).catch(() => {});
+    }
+
+       function startOnlineHostGame(guestInfo, cfg = onlineCfg) {
+      gameMode = 'online'; stopTurnTimer();
+      onlineBet = cfg.bet || 0;
+      if (onlineBet > 0) addCoins(-onlineBet);
+      settings.podkidnoy = cfg.podkidnoy; settings.perevodnoy = cfg.perevodnoy; settings.deckSize = cfg.deckSize;
+      if (el('end-banner')) el('end-banner').classList.remove('open');
+      gameOver = false; pairs = new Array(); bitoCount = 0; transferMode = false; selectedPairIdx = null;
+      peekInfo = null; lastUndoSnap = null; swapMode = false; chaseUsed = false; seenCards = new Set();
+           seats = new Array(
+        { name: profile.name, avatar: profile.avatar, isBot: false, hand: new Array(), out: false, phrase: null },
+        { uid: guestInfo.uid || null, name: guestInfo.name || 'Соперник', avatar: guestInfo.avatar || '😎', frame: guestInfo.frame || 'none', isBot: false, hand: new Array(), out: false, phrase: null }
+      );
+
+      deck = createDeck(); trump = deck[0].suit;
+      for (let r = 0; r < 6; r++) { seats[0].hand.push(deck.pop()); seats[1].hand.push(deck.pop()); }
+      sortHand(seats[0].hand);
+      attackerIdx = 0; defenderIdx = 1; tosserIdx = 0; passedTosser = false;
+      el('trump-badge').textContent = trump;
+      el('trump-badge').style.color = RED_SUITS.has(trump) ? '#ff6b6b' : '#fff';
+      el('mode-label').textContent = `Онлайн #${onlineRoomId}` + (onlineBet > 0 ? ` · Банк ${onlineBet * 2} 🪙` : '');
+
+      setStatus(`Ваш ход: атакуйте ${seats[1].name}`);
+      onlineLastVer = 0; onlineOppPing = Date.now();
+      pushOnlineState();
+      render();
+      stopOnlinePoll();
+      onlinePollInt = setInterval(pollOnlineState, 750);
+    }
+
+    async function pollOnlineState() {
+      if (gameMode !== 'online' || !onlineRoomId) return;
+      const pingField = onlineRole === 'host' ? 'guestPing' : 'hostPing';
+      const myPingField = onlineRole === 'host' ? 'hostPing' : 'guestPing';
+      fbReq(`rooms/${onlineRoomId}/${myPingField}`, 'PUT', Date.now()).catch(() => {});
+           const room = await fbReq(`rooms/${onlineRoomId}`).catch(() => null);
+      if (!room) {
+        if (!gameOver) {
+          gameOver = true; stopTurnTimer(); stopOnlinePoll();
+          wins++; streak++; localStorage.setItem('durak_wins', wins); localStorage.setItem('durak_streak', streak);
+          const prize = onlineBet > 0 ? (onlineBet * 2) : 25;
+          addCoins(prize); submitLeaderboards(); updateScoreUI();
+          setStatus(`Соперник покинул стол! Победа +${prize} 🪙`);
+          showToast(`СОПЕРНИК ВЫШЕЛ! +${prize} 🪙`);
+          render();
+        }
+        return;
+      }
+
+           const oppPing = room[pingField] || 0;
+      const oppLeft = room.leftBy && room.leftBy !== onlineRole;
+            if ((oppLeft || (oppPing > 0 && onlineOppPing > 0 && (Date.now() - oppPing) > 25000)) && !gameOver) {
+        fbReq(`rooms/${onlineRoomId}`, 'DELETE').catch(() => {});
+        gameOver = true; stopTurnTimer(); stopOnlinePoll();
+        wins++; streak++; localStorage.setItem('durak_wins', wins); localStorage.setItem('durak_streak', streak);
+        const prize = onlineBet > 0 ? (onlineBet * 2) : 25;
+        addCoins(prize); submitLeaderboards(); updateScoreUI();
+        setStatus(`Соперник отключился! Тех. победа +${prize} 🪙`);
+        showToast(`СОПЕРНИК ВЫШЕЛ! +${prize} 🪙`);
+        render(); return;
+      }
+
+      if (oppPing > 0) onlineOppPing = oppPing;
+     const st = room.state;
+      if (!st || st.ver <= onlineLastVer || st.from === onlineRole) return;
+      onlineLastVer = st.ver;
+      if (seats[0]) seats[0].out = false;
+      if (seats[1]) seats[1].out = false;
+      if (el('online-modal').classList.contains('open')) {
+        el('online-modal').classList.remove('open');
+        el('main-menu').classList.add('hidden');
+      }
+      if (!seats.length) {
+        const opp = onlineRole === 'host' ? room.guest : room.host;
+                seats = new Array(
+          { name: profile.name, avatar: profile.avatar, isBot: false, hand: new Array(), out: false, phrase: null },
+          { uid: opp?.uid || null, name: opp?.name || 'Соперник', avatar: opp?.avatar || '😎', frame: opp?.frame || 'none', isBot: false, hand: new Array(), out: false, phrase: null }
+        );
+
+         el('mode-label').textContent = `Онлайн #${onlineRoomId}` + (onlineBet > 0 ? ` · Банк ${onlineBet * 2} 🪙` : '');
+        onlineOppPing = Date.now();
+      }
+      gameOver = Boolean(st.gameOver);
+           const prevPairsLen = pairs.length;
+      const prevDefLen = pairs.filter(p => p.def).length;
+      deck = st.deck || new Array(); trump = st.trump || '♠';
+      pairs = st.pairs || new Array(); bitoCount = st.bitoCount || 0;
+      const newDefLen = pairs.filter(p => p.def).length;
+      if (pairs.length > prevPairsLen || newDefLen > prevDefLen) playSound('card');
+
+
+      el('trump-badge').textContent = trump;
+      el('trump-badge').style.color = RED_SUITS.has(trump) ? '#ff6b6b' : '#fff';
+      const isHost = onlineRole === 'host';
+      seats[0].hand = isHost ? (st.hostHand || new Array()) : (st.guestHand || new Array());
+      seats[1].hand = isHost ? (st.guestHand || new Array()) : (st.hostHand || new Array());
+      sortHand(seats[0].hand);
+      attackerIdx = isHost ? st.attackerIdx : (1 - st.attackerIdx);
+      defenderIdx = isHost ? st.defenderIdx : (1 - st.defenderIdx);
+      tosserIdx = isHost ? st.tosserIdx : (1 - st.tosserIdx);
+      passedTosser = st.passedTosser;
+      if (st.lastToast) showToast(st.lastToast);
+      if (st.chatMsg && st.chatFrom !== onlineRole) sayBotPhrase(1, st.chatMsg);
+      if (!checkWin()) {
+        if (pairs.length === 0) setStatus(attackerIdx === 0 ? `Ваш ход: атакуйте ${seats[1].name}` : `Ходит ${seats[1].name}...`);
+        else if (hasUndefended()) setStatus(defenderIdx === 0 ? `${seats[1].name} атакует вас!` : `Отбивается ${seats[1].name}...`);
+        else setStatus(tosserIdx === 0 ? `Подкиньте игроку ${seats[1].name} или «Бито»` : `Решает ${seats[1].name}...`);
+      }
+      render();
+    }
+
+    el('start-classic-btn').onclick = () => { gameMode = 'classic'; el('main-menu').classList.add('hidden'); startGame(); };
+
+       el('start-blitz-btn').onclick = () => { gameMode = 'blitz'; blitzStage = 1; settings.difficulty = 'hard'; el('main-menu').classList.add('hidden'); startGame(); };
+
+        function notifyOnlineLeave() {
+      if (gameMode === 'online' && onlineRoomId) {
+
+        fetch(`${FB_URL}/rooms/${onlineRoomId}/leftBy.json`, {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(onlineRole || 'player'), keepalive: true
+        }).catch(() => {});
+      }
+    }
+    window.addEventListener('beforeunload', notifyOnlineLeave);
+    window.addEventListener('pagehide', notifyOnlineLeave);
+
+    el('back-menu-btn').onclick = () => {
+      if (gameMode === 'online' && onlineRoomId && !gameOver) {
+        if (!confirm('Выйти из онлайн-партии? Сопернику засчитается победа.')) return;
+      }
+            stopTurnTimer(); ysSdk?.features.GameplayAPI?.stop();
+      if (gameMode === 'online' && onlineRoomId) {
+        const rid = onlineRoomId;
+        notifyOnlineLeave();
+        setTimeout(() => fbReq(`rooms/${rid}`, 'DELETE').catch(() => {}), 1200);
+      }
+      stopOnlinePoll();
+      onlineRoomId = null; onlineRole = null;
+
+
+      const saved = JSON.parse(localStorage.getItem('durak_settings') || 'null');
+      if (saved) {
+        if (saved.difficulty) settings.difficulty = saved.difficulty;
+        if (saved.podkidnoy !== undefined) settings.podkidnoy = saved.podkidnoy;
+        if (saved.perevodnoy !== undefined) settings.perevodnoy = saved.perevodnoy;
+        if (saved.deckSize) settings.deckSize = saved.deckSize;
+      }
+      onlineBet = 0;
+      syncMainMenuUI(); el('main-menu').classList.remove('hidden');
+
+
+    };
+
+    el('open-bosses-menu').onclick = el('open-bosses').onclick = openBossesModal;
+    el('close-bosses').onclick = () => el('bosses-modal').classList.remove('open');
+    el('open-ach-menu').onclick = el('open-ach').onclick = openAchModal;
+    el('close-ach').onclick = () => el('ach-modal').classList.remove('open');
+           if (!meta.friends) meta.friends = new Array();
+
+    async function sendFriendRequest(targetUid) {
+      const myUid = getMyLbId();
+      if (!targetUid || targetUid === myUid) return showToast('Некорректный ID');
+      const targetUser = await fbReq(`leaderboard/${targetUid}`).catch(() => null);
+      if (!targetUser) return showToast('Игрок с таким ID не найден');
+      const already = await fbReq(`friends/${myUid}/${targetUid}`).catch(() => null);
+      if (already || meta.friends.includes(targetUid)) return showToast('Уже в списке друзей!');
+      await fbReq(`friendReqs/${targetUid}/${myUid}`, 'PUT', {
+        uid: myUid, name: profile.name || 'Игрок', avatar: profile.avatar || '😎', ts: Date.now()
+      }).catch(() => {});
+      showToast('📨 Заявка в друзья отправлена!');
+    }
+
+    async function openUserInfoModal(uid, fallback = {}) {
+
+      let info = { ...fallback };
+      if (uid) {
+        const remote = await fbReq(`leaderboard/${uid}`).catch(() => null);
+        if (remote) info = { ...info, ...remote };
+      }
+            const av = el('ui-avatar');
+      if (info.customImg) av.innerHTML = `<img src="${info.customImg}" alt="av" />`;
+      else av.textContent = info.avatar || '😎';
+      av.className = 'avatar' + (info.frame && info.frame !== 'none' ? ' frame-' + info.frame : '');
+
+      el('ui-name').textContent = info.name || 'Игрок';
+      const w = info.wins || 0, l = info.losses || 0;
+      let rTitle = 'Новичок';
+      RANKS_LIST.forEach(r => { if (w >= r.req) rTitle = r.title; });
+      el('ui-rank').textContent = info.isBot ? '🤖 ИИ-соперник' : `🏅 ${rTitle}`;
+      if (info.isBot) {
+        el('ui-stats').innerHTML = `<div class="stat-box"><strong>${settings.deckSize}</strong><br>Колода</div><div class="stat-box"><strong>${seats[info.botIdx]?.hand.length || 0}</strong><br>Карт в руке</div>`;
+      } else {
+        const wr = (w + l) ? Math.round((w / (w + l)) * 100) : 0;
+        el('ui-stats').innerHTML = `<div class="stat-box"><strong>${w}</strong><br>Побед</div><div class="stat-box"><strong>${wr}%</strong><br>Винрейт</div><div class="stat-box"><strong>${info.streak || 0} 🔥</strong><br>Лучшая серия</div><div class="stat-box"><strong>${info.bosses || 0}/10</strong><br>Боссов</div>`;
+      }
+      const addBtn = el('ui-add-friend-btn');
+      if (!uid || uid === getMyLbId() || info.isBot) {
+        addBtn.style.display = 'none';
+      } else {
+               addBtn.style.display = 'inline-block';
+        const already = meta.friends.includes(uid);
+        addBtn.textContent = already ? '✅ В друзьях' : '➕ В друзья';
+        addBtn.disabled = already;
+        addBtn.onclick = async () => {
+          await sendFriendRequest(uid);
+          addBtn.textContent = '📨 Заявка отправлена'; addBtn.disabled = true;
+        };
+
+      }
+      el('user-info-modal')?.classList.add('open');
+    }
+    if (el('close-user-info')) el('close-user-info').onclick = () => el('user-info-modal')?.classList.remove('open');
+
+        async function openFriendsModal() {
+      const myUid = getMyLbId();
+      if (!meta.friends) meta.friends = new Array();
+      if (el('my-friend-id')) el('my-friend-id').textContent = myUid;
+           const modal = el('friends-modal');
+      if (!modal) return;
+      let reqBox = el('friend-reqs-box'), box = el('friends-list-box');
+      if (!box) {
+        const inner = modal.querySelector('.modal');
+        reqBox = document.createElement('div'); reqBox.id = 'friend-reqs-box'; reqBox.style.marginBottom = '8px';
+        box = document.createElement('div'); box.id = 'friends-list-box'; box.className = 'rank-list';
+        inner.insertBefore(reqBox, inner.querySelector('.modal-actions'));
+        inner.insertBefore(box, inner.querySelector('.modal-actions'));
+      }
+      if (reqBox) reqBox.innerHTML = '';
+      box.innerHTML = '<div style="text-align:center;opacity:0.7;padding:15px;font-size:12px;">Загрузка друзей и заявок...</div>';
+      modal.classList.add('open');
+
+
+      const reqsData = await fbReq(`friendReqs/${myUid}`).catch(() => ({})) || {};
+      const reqList = Object.keys(reqsData).map(k => Reflect.get(reqsData, k)).filter(Boolean);
+      if (reqBox && reqList.length) {
+        reqBox.innerHTML = `<div style="font-size:11px;color:#fbbf24;font-weight:700;margin-bottom:4px;">Входящие заявки (${reqList.length}):</div>`;
+        reqList.forEach(rq => {
+          const rRow = document.createElement('div'); rRow.className = 'boss-card beaten'; rRow.style.marginBottom = '4px';
+          rRow.innerHTML = `<div><strong>${rq.avatar || '😎'} ${rq.name || 'Игрок'}</strong><br><span style="font-size:10px;opacity:0.8;">Хочет добавить вас в друзья</span></div>`;
+          const rBtns = document.createElement('div'); rBtns.style.display = 'flex'; rBtns.style.gap = '4px';
+          const okB = document.createElement('button'); okB.className = 'main-btn'; okB.style.padding = '5px 8px'; okB.style.minHeight = '30px';
+          okB.textContent = '✅ Принять';
+          okB.onclick = async () => {
+            await fbReq(`friendReqs/${myUid}/${rq.uid}`, 'DELETE').catch(() => {});
+            await fbReq(`friends/${myUid}/${rq.uid}`, 'PUT', true).catch(() => {});
+            await fbReq(`friends/${rq.uid}/${myUid}`, 'PUT', true).catch(() => {});
+            if (!meta.friends.includes(rq.uid)) { meta.friends.push(rq.uid); saveMeta(); }
+            showToast(`✅ ${rq.name} теперь в друзьях!`); openFriendsModal();
+          };
+          const noB = document.createElement('button'); noB.className = 'icon-btn'; noB.textContent = '✕';
+          noB.onclick = async () => {
+            await fbReq(`friendReqs/${myUid}/${rq.uid}`, 'DELETE').catch(() => {});
+            openFriendsModal();
+          };
+          rBtns.appendChild(okB); rBtns.appendChild(noB); rRow.appendChild(rBtns); reqBox.appendChild(rRow);
+        });
+      }
+
+      const remoteFriends = await fbReq(`friends/${myUid}`).catch(() => ({})) || {};
+      const allIds = Array.from(new Set(Object.keys(remoteFriends).filter(k => Reflect.get(remoteFriends, k))));
+      meta.friends = allIds; saveMeta();
+
+      const lbData = await fbReq('leaderboard').catch(() => ({})) || {};
+      box.innerHTML = '';
+      if (!allIds.length) {
+        box.innerHTML = '<div style="text-align:center;opacity:0.7;padding:15px;font-size:12px;">Список друзей пуст. Отправьте заявку по ID или через таблицу лидеров!</div>';
+        return;
+      }
+      allIds.forEach(fid => {
+        const f = Reflect.get(lbData, fid) || { name: 'Игрок', avatar: '😎', wins: 0, ts: 0 };
+        const isOnlineNow = (Date.now() - (f.ts || 0)) < 180000;
+        const row = document.createElement('div'); row.className = 'boss-card';
+        row.innerHTML = `<div><strong>${f.avatar || '😎'} ${f.name || 'Игрок'}</strong> <span style="font-size:10px;color:${isOnlineNow ? '#22c55e' : '#94a3b8'};">${isOnlineNow ? '● в сети' : '○ недавно'}</span><br><span style="font-size:11px;opacity:0.8;">Побед: ${f.wins || 0} · Серия: ${f.streak || 0} 🔥</span></div>`;
+        const btns = document.createElement('div'); btns.style.display = 'flex'; btns.style.gap = '4px';
+        const invBtn = document.createElement('button'); invBtn.className = 'main-btn'; invBtn.style.padding = '5px 8px'; invBtn.style.minHeight = '32px';
+        invBtn.textContent = '⚔️ Позвать';
+        invBtn.onclick = () => inviteFriendToDuel(fid, f.name || 'Друг');
+        const delBtn = document.createElement('button'); delBtn.className = 'icon-btn'; delBtn.textContent = '✕';
+        delBtn.onclick = async () => {
+          await fbReq(`friends/${myUid}/${fid}`, 'DELETE').catch(() => {});
+          await fbReq(`friends/${fid}/${myUid}`, 'DELETE').catch(() => {});
+          meta.friends = meta.friends.filter(x => x !== fid); saveMeta(); openFriendsModal();
+        };
+        btns.appendChild(invBtn); btns.appendChild(delBtn); row.appendChild(btns); box.appendChild(row);
+      });
+    }
+
+
+        if (el('open-profile-menu')) el('open-profile-menu').onclick = () => el('open-profile').click();
+    if (el('copy-id-btn')) el('copy-id-btn').onclick = () => {
+      const val = getMyLbId();
+      navigator.clipboard?.writeText(val).catch(() => {});
+      showToast(`ID скопирован: ${val}`);
+    };
+    if (el('change-id-btn')) el('change-id-btn').onclick = async () => {
+      const raw = (el('custom-id-input')?.value || '').trim().toLowerCase();
+      if (!/^[a-z0-9_]{3,14}$/.test(raw)) return showToast('3–14 символов: латиница, цифры или _');
+      const oldUid = getMyLbId();
+      if (raw === oldUid) return showToast('Это уже ваш текущий ID');
+      const existing = await fbReq(`leaderboard/${raw}`).catch(() => null);
+      if (existing) return showToast('❌ Этот ID уже занят!');
+      meta.customUid = raw;
+      localStorage.setItem('durak_uid', raw);
+      saveMeta();
+      submitLeaderboards();
+      if (oldUid && oldUid !== raw) fbReq(`leaderboard/${oldUid}`, 'DELETE').catch(() => {});
+      showToast(`✅ Новый ID: ${raw}`);
+    };
+
+    if (el('open-friends-menu')) el('open-friends-menu').onclick = openFriendsModal;
+
+    if (el('close-friends')) el('close-friends').onclick = () => el('friends-modal')?.classList.remove('open');
+      if (el('add-friend-by-id-btn')) el('add-friend-by-id-btn').onclick = async () => {
+      const fid = (el('friend-id-input')?.value || '').trim().toLowerCase();
+      await sendFriendRequest(fid);
+      if (el('friend-id-input')) el('friend-id-input').value = '';
+    };
+
+
+           async function inviteFriendToDuel(friendUid, friendName) {
+      lastInvitedUid = friendUid;
+      el('friends-modal')?.classList.remove('open');
+      const code = String(Math.floor(1000 + Math.random() * 9000));
+
+      onlineCfg = { podkidnoy: settings.podkidnoy, perevodnoy: settings.perevodnoy, deckSize: settings.deckSize, bet: 0 };
+            await createOnlineRoom(code);
+      el('online-modal')?.classList.add('open');
+      setOnlineBox(`📨 Вызов отправлен игроку <strong>${friendName}</strong>!<br>Комната <strong>#${code}</strong> ждёт ответа...`);
+      await fbReq(`invites/${friendUid}`, 'PUT', {
+        code, fromUid: getMyLbId(), fromName: profile.name || 'Игрок',
+        fromAvatar: profile.avatar || '😎', cfg: { ...onlineCfg }, ts: Date.now()
+      }).catch(() => {});
+    }
+
+    let lastHandledInviteCode = '';
+    setInterval(async () => {
+      const myUid = getMyLbId();
+      const reqs = await fbReq(`friendReqs/${myUid}`).catch(() => null);
+      const reqCnt = reqs ? Object.keys(reqs).length : 0;
+      if (el('open-friends-menu')) el('open-friends-menu').textContent = reqCnt > 0 ? `👥 Друзья (${reqCnt})` : '👥 Друзья';
+
+      const inMenu = !el('main-menu').classList.contains('hidden');
+      if (!inMenu && gameMode === 'online' && !gameOver) return;
+      const inv = await fbReq(`invites/${myUid}`).catch(() => null);
+      if (!inv || !inv.code || inv.code === lastHandledInviteCode) return;
+      lastHandledInviteCode = inv.code;
+      await fbReq(`invites/${myUid}`, 'DELETE').catch(() => {});
+      const banner = el('invite-banner');
+      if (!banner) return;
+      banner.style.zIndex = '130';
+      el('invite-text').innerHTML = `<strong>${inv.fromAvatar || '😎'} ${inv.fromName}</strong> зовёт вас сыграть 1×1!<br><span style="font-size:11px;opacity:0.8;">Колода ${inv.cfg?.deckSize || 36} карт · Стол #${inv.code}</span>`;
+      banner.classList.add('open');
+      el('accept-invite-btn').onclick = () => {
+        banner.classList.remove('open');
+        joinOnlineRoom(inv.code);
+      };
+      el('decline-invite-btn').onclick = async () => {
+        banner.classList.remove('open');
+        await fbReq(`rooms/${inv.code}/status`, 'PUT', 'declined').catch(() => {});
+      };
+    }, 2000);
+
+
+    el('open-quests-menu').onclick = openQuestsModal;
+
+
+    el('close-quests').onclick = () => el('quests-modal').classList.remove('open');
+       if (el('open-lb-menu')) el('open-lb-menu').onclick = () => el('open-lb').click();
+    if (el('open-themes-menu')) el('open-themes-menu').onclick = () => el('open-themes').click();
+    el('open-set-menu').onclick = () => el('open-settings').click();
+        el('end-again-btn').onclick = () => {
+      el('end-banner').classList.remove('open');
+      if (gameMode === 'online') { el('back-menu-btn').click(); el('open-online-menu').click(); }
+      else showFullscreenAd(startGame);
+    };
+
+    el('end-menu-btn').onclick = () => { el('end-banner').classList.remove('open'); el('back-menu-btn').click(); };
+    syncMainMenuUI();
+  </script>
+
+
+</body>
+</html>
