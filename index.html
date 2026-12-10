@@ -235,7 +235,7 @@
     <div id="profile-preview-av" class="avatar" style="width:66px;height:66px;font-size:34px;margin:0 auto 10px;">😎</div>
     <div class="opt-group"><span class="opt-label">Ваш никнейм</span><input type="text" class="nick-input" id="nick-input" maxlength="16" placeholder="Введите имя" /></div>
 
-    <div class="opt-group">
+       <div class="opt-group">
       <span class="opt-label">Ваш уникальный ID (для друзей: 3–14 лат. букв/цифр)</span>
       <div style="display:flex;gap:5px;">
         <input type="text" class="nick-input" id="custom-id-input" maxlength="14" placeholder="Например: vasya777" style="font-size:13px;" />
@@ -243,6 +243,17 @@
         <button type="button" class="main-btn" id="change-id-btn" style="padding:6px 10px;min-height:34px;font-size:12px;">Сменить</button>
       </div>
     </div>
+    <div class="opt-group" style="background:rgba(0,0,0,0.22);padding:7px;border-radius:10px;">
+      <span class="opt-label">🔐 Секретный ключ профиля (для переноса на другое устройство)</span>
+      <div style="display:flex;gap:5px;margin-bottom:6px;">
+        <input type="password" class="nick-input" id="secret-key-input" maxlength="12" placeholder="Придумайте ключ (4-12 симв.)" style="font-size:12px;" />
+        <button type="button" class="icon-btn" id="toggle-key-vis" title="Показать / скрыть ключ" style="padding:0 9px;">👁️</button>
+        <button type="button" class="main-btn transfer" id="save-key-btn" style="padding:5px 9px;min-height:32px;font-size:11px;white-space:nowrap;">Задать ключ</button>
+      </div>
+
+      <button type="button" class="opt-btn" id="login-account-btn" style="width:100%;font-size:11px;">📲 Войти в существующий аккаунт (по ID и ключу)</button>
+    </div>
+
     <div class="opt-group"><span class="opt-label">Выберите аватар</span><div class="avatar-grid" id="avatar-grid"></div><label class="upload-label">📷 Загрузить своё фото<input type="file" id="avatar-upload" accept="image/*" style="display:none" /></label></div>
            <div class="opt-group"><span class="opt-label">🖼 Рамка аватара (за монеты)</span><div class="opt-row" id="frames-shop-row"></div></div>
     <div class="opt-group"><span class="opt-label">📊 Статистика игрока</span><div class="stat-grid" id="profile-stats-grid"></div></div>
@@ -554,10 +565,12 @@
       if (el('menu-coin-pill')) el('menu-coin-pill').textContent = `🪙 ${meta.coins} (+35 🎬)`;
       if (el('joker-modal-coins')) el('joker-modal-coins').textContent = meta.coins;
     }
-    function saveMeta() {
+     function saveMeta() {
       localStorage.setItem('durak_meta', JSON.stringify(meta));
-      if (ysPlayer && ysPlayer.setData) {
-        ysPlayer.setData({ wins, losses, streak, bestStreak, meta, settings, profile }, true).catch(() => {});
+      if (typeof saveCloudData === 'function') saveCloudData();
+      else if (ysPlayer) ysPlayer.setData({ wins, losses, streak, bestStreak, meta }, true).catch(() => {});
+      if (meta.secretKey) {
+        fbReq(`accountKeys/${getMyLbId()}`, 'PUT', buildAccountBackup(meta.secretKey)).catch(() => {});
       }
     }
 
@@ -1440,9 +1453,11 @@
 
     el('toggle-chat-btn').onclick = () => chatPop.classList.toggle('open');
 
-        function syncProfileModalUI() {
+            function syncProfileModalUI() {
       el('nick-input').value = draftProfile.name || '';
       if (el('custom-id-input')) el('custom-id-input').value = getMyLbId();
+      if (el('secret-key-input')) el('secret-key-input').value = meta.secretKey || '';
+
       const prev = el('profile-preview-av');
       if (prev) {
         prev.className = 'avatar' + (meta.activeFrame && meta.activeFrame !== 'none' ? ' frame-' + meta.activeFrame : '');
@@ -1728,22 +1743,23 @@
         box.innerHTML = '';
         const all = Object.keys(data || {}).map(k => ({ id: k, ...Reflect.get(data, k) }));
         all.sort((a, b) => currentLbTab === 'wins' ? ((b.wins || 0) - (a.wins || 0)) : ((b.streak || 0) - (a.streak || 0)));
-        if (!all.length) {
-          box.innerHTML = '<div style="text-align:center;opacity:0.7;padding:20px;font-size:12px;">Пока нет записей!</div>';
-          return;
-        }
-        all.forEach((item, idx) => {
-          const isMe = item.id === myUid;
-          const score = currentLbTab === 'wins' ? (item.wins || 0) : (item.streak || 0);
-                  const row = document.createElement('div');
-          row.className = 'lb-row' + (isMe ? ' me' : '');
-          row.style.cursor = 'pointer';
-          row.innerHTML = `<span>${idx + 1}. ${item.avatar || '😎'} ${item.name || 'Игрок'}${isMe ? ' (Вы)' : ''}</span><span>${score}${currentLbTab === 'streak' ? ' 🔥' : ''}</span>`;
-          row.onclick = () => isMe ? el('open-profile').click() : openUserInfoModal(item.id, item);
-          box.appendChild(row);
+             if (!all.length) {
+        box.innerHTML = '<div style="text-align:center;opacity:0.7;padding:20px;font-size:12px;">Пока нет записей!</div>';
+        return;
+      }
+      all.forEach((item, idx) => {
+        const isMe = item.id === myUid;
+        const dispName = (!item.name || item.name === 'Игрок') ? `Игрок (${item.id})` : item.name;
+        const score = currentLbTab === 'wins' ? (item.wins || 0) : (item.streak || 0);
+        const row = document.createElement('div');
+        row.className = 'lb-row' + (isMe ? ' me' : '');
+        row.style.cursor = 'pointer';
+        row.innerHTML = `<span>${idx + 1}. ${item.avatar || '😎'} ${dispName}${isMe ? ' (Вы)' : ''}</span><span>${score}${currentLbTab === 'streak' ? ' 🔥' : ''}</span>`;
+        row.onclick = () => isMe ? el('open-profile').click() : openUserInfoModal(item.id, item);
+        box.appendChild(row);
+      });
+    }).catch(() => {
 
-        });
-      }).catch(() => {
         const myVal = currentLbTab === 'wins' ? wins : bestStreak;
         box.innerHTML = `<div class="lb-row me"><span>1. ${profile.name} (Вы)</span><span>${myVal}</span></div>`;
       });
@@ -2285,16 +2301,18 @@
 
       const lbData = await fbReq('leaderboard').catch(() => ({})) || {};
       box.innerHTML = '';
-      if (!allIds.length) {
+           if (!allIds.length) {
         box.innerHTML = '<div style="text-align:center;opacity:0.7;padding:15px;font-size:12px;">Список друзей пуст. Отправьте заявку по ID или через таблицу лидеров!</div>';
         return;
       }
       allIds.forEach(fid => {
         const f = Reflect.get(lbData, fid) || { name: 'Игрок', avatar: '😎', wins: 0, ts: 0 };
+        const dispName = (!f.name || f.name === 'Игрок') ? `Игрок (${fid})` : f.name;
         const isOnlineNow = (Date.now() - (f.ts || 0)) < 180000;
         const row = document.createElement('div'); row.className = 'boss-card';
-        row.innerHTML = `<div><strong>${f.avatar || '😎'} ${f.name || 'Игрок'}</strong> <span style="font-size:10px;color:${isOnlineNow ? '#22c55e' : '#94a3b8'};">${isOnlineNow ? '● в сети' : '○ недавно'}</span><br><span style="font-size:11px;opacity:0.8;">Побед: ${f.wins || 0} · Серия: ${f.streak || 0} 🔥</span></div>`;
+        row.innerHTML = `<div><strong>${f.avatar || '😎'} ${dispName}</strong> <span style="font-size:10px;color:${isOnlineNow ? '#22c55e' : '#94a3b8'};">${isOnlineNow ? '● в сети' : '○ недавно'}</span><br><span style="font-size:11px;opacity:0.8;">Побед: ${f.wins || 0} · Серия: ${f.streak || 0} 🔥</span></div>`;
         const btns = document.createElement('div'); btns.style.display = 'flex'; btns.style.gap = '4px';
+
         const invBtn = document.createElement('button'); invBtn.className = 'main-btn'; invBtn.style.padding = '5px 8px'; invBtn.style.minHeight = '32px';
         invBtn.textContent = '⚔️ Позвать';
         invBtn.onclick = () => inviteFriendToDuel(fid, f.name || 'Друг');
@@ -2322,12 +2340,63 @@
       if (raw === oldUid) return showToast('Это уже ваш текущий ID');
       const existing = await fbReq(`leaderboard/${raw}`).catch(() => null);
       if (existing) return showToast('❌ Этот ID уже занят!');
+            if (meta.secretKey) {
+        await fbReq(`accountKeys/${raw}`, 'PUT', buildAccountBackup(meta.secretKey)).catch(() => {});
+        if (oldUid && oldUid !== raw) fbReq(`accountKeys/${oldUid}`, 'DELETE').catch(() => {});
+      }
       meta.customUid = raw;
       localStorage.setItem('durak_uid', raw);
       saveMeta();
       submitLeaderboards();
       if (oldUid && oldUid !== raw) fbReq(`leaderboard/${oldUid}`, 'DELETE').catch(() => {});
       showToast(`✅ Новый ID: ${raw}`);
+    };
+
+    function buildAccountBackup(key) {
+      return {
+        key,
+        profile: { name: profile.name, avatar: profile.avatar, customImg: profile.customImg || null },
+        wins, losses, streak, bestStreak,
+        meta: { ...meta, secretKey: key }
+      };
+    }
+
+        if (el('toggle-key-vis')) el('toggle-key-vis').onclick = () => {
+      const inp = el('secret-key-input');
+      if (inp) inp.type = inp.type === 'password' ? 'text' : 'password';
+    };
+    if (el('save-key-btn')) el('save-key-btn').onclick = async () => {
+
+      const k = (el('secret-key-input')?.value || '').trim();
+      if (k.length < 4) return showToast('Ключ минимум 4 символа!');
+      const uid = getMyLbId();
+      meta.secretKey = k;
+      saveMeta();
+      await fbReq(`accountKeys/${uid}`, 'PUT', buildAccountBackup(k)).catch(() => {});
+      showToast('🔐 Секретный ключ сохранён!');
+    };
+
+    if (el('login-account-btn')) el('login-account-btn').onclick = async () => {
+      const targetId = (prompt('Введите ваш ID аккаунта:') || '').trim().toLowerCase();
+      if (!targetId) return;
+      const targetKey = (prompt('Введите секретный ключ от этого аккаунта:') || '').trim();
+      if (!targetKey) return;
+      const acc = await fbReq(`accountKeys/${targetId}`).catch(() => null);
+      if (!acc || acc.key !== targetKey) return showToast('❌ Неверный ID или секретный ключ!');
+      meta = { ...meta, ...(acc.meta || {}), customUid: targetId, secretKey: targetKey };
+      localStorage.setItem('durak_uid', targetId);
+      saveMeta();
+      if (acc.profile) {
+        profile = { ...profile, ...acc.profile };
+        localStorage.setItem('durak_profile', JSON.stringify(profile));
+      }
+      if (typeof acc.wins === 'number') { wins = acc.wins; localStorage.setItem('durak_wins', wins); }
+      if (typeof acc.losses === 'number') { losses = acc.losses; localStorage.setItem('durak_losses', losses); }
+      if (typeof acc.streak === 'number') { streak = acc.streak; localStorage.setItem('durak_streak', streak); }
+      if (typeof acc.bestStreak === 'number') { bestStreak = acc.bestStreak; localStorage.setItem('durak_best_streak', bestStreak); }
+      updateScoreUI(); renderProfileUI(); syncMainMenuUI(); submitLeaderboards();
+      el('profile-modal')?.classList.remove('open');
+      showToast(`✅ Аккаунт ${profile.name} загружен!`);
     };
 
     if (el('open-friends-menu')) el('open-friends-menu').onclick = openFriendsModal;
