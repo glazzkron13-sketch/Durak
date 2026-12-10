@@ -452,24 +452,26 @@
 
   
     <script>
-           const APP_VER = '2.0';
-    const OTA_URL = 'https://glazzkron13-sketch.github.io/Durak/';
-    const OTA_CACHE_KEY = 'durak_ota_html';
-    const OTA_VER_KEY = 'durak_ota_ver';
+              const APP_VER = '2.1';
+    const OTA_URL = 'https://raw.' + 'githubusercontent.com' + '/glazzkron13-sketch/Durak/main/index.html';
+    const OTA_CACHE_KEY = 'durak_ota_html_v2';
+    const OTA_VER_KEY = 'durak_ota_ver_v2';
+
+    try { localStorage.removeItem('durak_ota_html'); localStorage.removeItem('durak_ota_ver'); } catch (e) {}
 
     function parseVerNum(v) {
       return String(v || '0').split('.').reduce((acc, n, i) => acc + (parseInt(n, 10) || 0) * Math.pow(100, 2 - i), 0);
     }
 
-        (function bootOtaCache() {
-      if (window.__OTA_DONE__) return;
+    (function bootOtaCache() {
+      if (window.__DURAK_OTA_READY__) return;
       let cachedHtml = null, cachedVer = null;
       try {
         cachedHtml = localStorage.getItem(OTA_CACHE_KEY);
         cachedVer = localStorage.getItem(OTA_VER_KEY);
       } catch (e) {}
       if (cachedHtml && cachedVer && parseVerNum(cachedVer) > parseVerNum(APP_VER)) {
-        window.__OTA_DONE__ = true;
+        window.__DURAK_OTA_READY__ = true;
         window.addEventListener('DOMContentLoaded', () => {
           document.open();
           document.write(cachedHtml);
@@ -477,8 +479,6 @@
         });
       }
     })();
-
-
 
     setTimeout(() => {
       fetch(OTA_URL + '?t=' + Date.now(), { cache: 'no-store' })
@@ -497,7 +497,8 @@
           }
         })
         .catch(() => {});
-    }, 2500);
+    }, 2000);
+
 
     const SUITS = new Array('♠', '♥', '♦', '♣'), RED_SUITS = new Set(new Array('♥', '♦'));
 
