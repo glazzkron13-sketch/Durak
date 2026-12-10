@@ -429,7 +429,7 @@
 
   
     <script>
-    const APP_VER = '1.4';
+    const APP_VER = '1.5';
     (function checkAppUpdate() {
       const url = new URL(location.href);
       if (url.searchParams.get('v') !== APP_VER) {
@@ -2147,25 +2147,50 @@
       const pingField = onlineRole === 'host' ? 'guestPing' : 'hostPing';
       const myPingField = onlineRole === 'host' ? 'hostPing' : 'guestPing';
       fbReq(`rooms/${onlineRoomId}/${myPingField}`, 'PUT', Date.now()).catch(() => {});
-           const room = await fbReq(`rooms/${onlineRoomId}`).catch(() => null);
+                 const room = await fbReq(`rooms/${onlineRoomId}`).catch(() => null);
+      const awayEl = el('away-banner');
       if (!room) {
         if (!gameOver) {
+          if (awayEl) awayEl.classList.remove('active');
           gameOver = true; stopTurnTimer(); stopOnlinePoll();
-          wins++; streak++; localStorage.setItem('durak_wins', wins); localStorage.setItem('durak_streak', streak);
-          const prize = onlineBet > 0 ? (onlineBet * 2) : 25;
-          addCoins(prize); submitLeaderboards(); updateScoreUI();
-          setStatus(`Соперник покинул стол! Победа +${prize} 🪙`);
-          showToast(`СОПЕРНИК ВЫШЕЛ! +${prize} 🪙`);
+          losses++; streak = 0;
+          localStorage.setItem('durak_losses', losses); localStorage.setItem('durak_streak', 0);
+          updateScoreUI();
+          setStatus('Матч завершён: вы долго отсутствовали (поражение).');
+          showToast('😔 ПОРАЖЕНИЕ!');
           render();
         }
         return;
       }
 
-                            const oppPing = Number(room[pingField] || 0);
+      if (room.forfeitWinner && !gameOver) {
+        if (awayEl) awayEl.classList.remove('active');
+        gameOver = true; stopTurnTimer(); stopOnlinePoll();
+        if (room.forfeitWinner === onlineRole) {
+          wins++; streak++;
+          if (streak > bestStreak) { bestStreak = streak; localStorage.setItem('durak_best_streak', bestStreak); }
+          localStorage.setItem('durak_wins', wins); localStorage.setItem('durak_streak', streak);
+          const prize = onlineBet > 0 ? (onlineBet * 2) : 25;
+          addCoins(prize); submitLeaderboards(); updateScoreUI();
+          setStatus(`Соперник свернул игру или не в сети! Победа +${prize} 🪙`);
+          showToast(`ПОБЕДА! +${prize} 🪙`);
+        } else {
+          losses++; streak = 0;
+          localStorage.setItem('durak_losses', losses); localStorage.setItem('durak_streak', 0);
+          updateScoreUI();
+          setStatus('😔 Вы свернули игру на 15 сек — засчитано поражение!');
+          showToast('😔 ВЫ ПРОИГРАЛИ!');
+          el('end-title').textContent = '😔 ПОРАЖЕНИЕ!';
+          el('end-sub').textContent = 'Вы свернули игру или пропала сеть более чем на 15 секунд.';
+          el('end-banner').classList.add('open');
+        }
+        render(); return;
+      }
+
+      const oppPing = Number(room[pingField] || 0);
       const oppAwayField = onlineRole === 'host' ? 'guestAway' : 'hostAway';
       const isOppFlagAway = Boolean(room[oppAwayField]);
       const isMyFlagAway = Boolean(room[onlineRole === 'host' ? 'hostAway' : 'guestAway']);
-      const awayEl = el('away-banner');
 
       if (isMyFlagAway && !document.hidden) reportOnlineAway(false);
 
@@ -2192,7 +2217,9 @@
       if ((oppLeft || oppAwayExpired) && !gameOver) {
         oppMissingSince = 0;
         if (awayEl) awayEl.classList.remove('active');
-        fbReq(`rooms/${onlineRoomId}`, 'DELETE').catch(() => {});
+        const rid = onlineRoomId;
+        fbReq(`rooms/${rid}/forfeitWinner`, 'PUT', onlineRole).catch(() => {});
+        setTimeout(() => fbReq(`rooms/${rid}`, 'DELETE').catch(() => {}), 15000);
         gameOver = true; stopTurnTimer(); stopOnlinePoll();
         wins++; streak++;
         if (streak > bestStreak) { bestStreak = streak; localStorage.setItem('durak_best_streak', bestStreak); }
@@ -2202,8 +2229,12 @@
         const reason = oppLeft ? 'Соперник сдался!' : 'Соперник свернул игру или не в сети!';
         setStatus(`${reason} Победа +${prize} 🪙`);
         showToast(`ПОБЕДА! +${prize} 🪙`);
+        el('end-title').textContent = '🏆 ПОБЕДА!';
+        el('end-sub').innerHTML = `${reason}<div style="margin-top:6px;color:#fbbf24;font-weight:700;">Награда: +${prize} 🪙</div>`;
+        el('end-banner').classList.add('open');
         render(); return;
       }
+
 
       if (oppPing > 0) onlineOppPing = oppPing;
 
