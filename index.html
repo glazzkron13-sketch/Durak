@@ -452,8 +452,8 @@
 
   
     <script>
-        const APP_VER = '1.7';
-    const OTA_URL = 'https://glazzkron13-sketch.github.io/Durak/';
+           const APP_VER = '1.8';
+    const OTA_URL = 'https://glazzkron13-sketch.' + 'github.io/Durak/';
     const OTA_CACHE_KEY = 'durak_ota_html';
     const OTA_VER_KEY = 'durak_ota_ver';
 
@@ -462,17 +462,16 @@
     }
 
     (function bootOtaCache() {
-      if (window.__DURAK_OTA_BOOTED__) return;
+      if (location.protocol === 'blob:') return;
       const cachedHtml = localStorage.getItem(OTA_CACHE_KEY);
       const cachedVer = localStorage.getItem(OTA_VER_KEY);
       if (cachedHtml && cachedVer && parseVerNum(cachedVer) > parseVerNum(APP_VER)) {
-        window.__DURAK_OTA_BOOTED__ = true;
-        document.open();
-        document.write(cachedHtml);
-        document.close();
+        const blob = new Blob([cachedHtml], { type: 'text/html;charset=utf-8' });
+        location.replace(URL.createObjectURL(blob));
         throw new Error('OTA_BOOT_STOP');
       }
     })();
+
 
     setTimeout(() => {
       fetch(OTA_URL + '?t=' + Date.now(), { cache: 'no-store' })
