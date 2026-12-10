@@ -452,14 +452,47 @@
 
   
     <script>
-    const APP_VER = '1.6';
-    (function checkAppUpdate() {
-      const url = new URL(location.href);
-      if (url.searchParams.get('v') !== APP_VER) {
-        url.searchParams.set('v', APP_VER);
-        location.replace(url.toString());
+        const APP_VER = '1.6';
+    const OTA_URL = 'https://glazzkron13-sketch.github.io/Durak/';
+    const OTA_CACHE_KEY = 'durak_ota_html';
+    const OTA_VER_KEY = 'durak_ota_ver';
+
+    function parseVerNum(v) {
+      return String(v || '0').split('.').reduce((acc, n, i) => acc + (parseInt(n, 10) || 0) * Math.pow(100, 2 - i), 0);
+    }
+
+    (function bootOtaCache() {
+      if (window.__DURAK_OTA_BOOTED__) return;
+      const cachedHtml = localStorage.getItem(OTA_CACHE_KEY);
+      const cachedVer = localStorage.getItem(OTA_VER_KEY);
+      if (cachedHtml && cachedVer && parseVerNum(cachedVer) > parseVerNum(APP_VER)) {
+        window.__DURAK_OTA_BOOTED__ = true;
+        document.open();
+        document.write(cachedHtml);
+        document.close();
+        throw new Error('OTA_BOOT_STOP');
       }
     })();
+
+    setTimeout(() => {
+      fetch(OTA_URL + '?t=' + Date.now(), { cache: 'no-store' })
+        .then(r => r.ok ? r.text() : '')
+        .then(html => {
+          if (!html || !html.includes('</html>')) return;
+          const m = html.match(/const\s+APP_VER\s*=\s*['"]([^'"]+)['"]/);
+          const remoteVer = m ? m[1] : null;
+          const curActiveVer = localStorage.getItem(OTA_VER_KEY) || APP_VER;
+          if (remoteVer && parseVerNum(remoteVer) > parseVerNum(curActiveVer)) {
+            localStorage.setItem(OTA_CACHE_KEY, html);
+            localStorage.setItem(OTA_VER_KEY, remoteVer);
+            if (typeof showToast === 'function') {
+              showToast(`🔄 Обновление v${remoteVer} загружено! Перезапустите игру`);
+            }
+          }
+        })
+        .catch(() => {});
+    }, 2500);
+
     const SUITS = new Array('♠', '♥', '♦', '♣'), RED_SUITS = new Set(new Array('♥', '♦'));
 
     const ALL_RANKS = new Array(
