@@ -46,7 +46,14 @@
 
     .avatar img { width: 100%; height: 100%; object-fit: cover; }
     .zone { display: flex; flex-direction: column; align-items: center; gap: 4px; position: relative; }
-    .hand { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px; min-height: 78px; max-width: 100%; }
+       .hand { display: flex; justify-content: center; align-items: flex-end; flex-wrap: nowrap; min-height: 84px; max-width: 100%; padding: 6px 12px 2px; overflow: visible; }
+    .hand .card { margin-left: var(--card-overlap, -8px); transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), margin 0.2s, box-shadow 0.2s; transform-origin: bottom center; }
+    .hand .card:first-child { margin-left: 0; }
+    .hand .card:hover { transform: translateY(-12px) scale(1.06) rotate(0deg) !important; z-index: 25; }
+    .card.is-trump { box-shadow: 0 3px 10px rgba(251, 191, 36, 0.45), inset 0 0 8px rgba(251, 191, 36, 0.25); border-color: #fbbf24; }
+    .card.is-trump::after { content: '★'; position: absolute; top: 2px; right: 4px; font-size: 8px; color: #f59e0b; opacity: 0.85; }
+    .card { position: relative; }
+
     .table-area { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; min-height: 108px; border-radius: 14px; }
         .deck-box { position: absolute; left: 2px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: 5px; background: rgba(0,0,0,0.34); padding: 7px 9px; border-radius: 12px; font-size: 12.5px; z-index: 5; }
         .deck-wrap { position: relative; width: 68px; height: 50px; display: flex; align-items: center; overflow: visible; }
@@ -680,16 +687,18 @@
         }
       });
     }
-    function showToast(text) {
+        function showToast(text) {
       const t = el('toast'); t.textContent = text;
       const frames = new Array(
-        { transform: 'translate(-50%, -50%) scale(0.7)', opacity: 0 },
-        { transform: 'translate(-50%, -50%) scale(1.05)', opacity: 1, offset: 0.25 },
-        { transform: 'translate(-50%, -50%) scale(1)', opacity: 1, offset: 0.75 },
-        { transform: 'translate(-50%, -65%) scale(0.95)', opacity: 0 }
+        { transform: 'translate(-50%, -40%) scale(0.5)', opacity: 0 },
+        { transform: 'translate(-50%, -52%) scale(1.14)', opacity: 1, offset: 0.22 },
+        { transform: 'translate(-50%, -50%) scale(0.98)', opacity: 1, offset: 0.36 },
+        { transform: 'translate(-50%, -50%) scale(1)', opacity: 1, offset: 0.78 },
+        { transform: 'translate(-50%, -72%) scale(0.9)', opacity: 0 }
       );
-      t.animate(frames, { duration: 900, easing: 'ease-out' });
+      t.animate(frames, { duration: 1050, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
     }
+
     function sayBotPhrase(seatIdx, text) {
       if (!seats[seatIdx] || seatIdx === 0) return;
       seats[seatIdx].phrase = text; render();
@@ -867,7 +876,21 @@
       updateOutSeats();
     }
 
-                function startGame() {
+    function findFirstAttacker() {
+      let firstIdx = 0, minTrump = 99;
+      seats.forEach((s, idx) => {
+        s.hand.forEach(c => {
+          if (c.suit === trump && c.val < minTrump) {
+            minTrump = c.val;
+            firstIdx = idx;
+          }
+        });
+      });
+      return firstIdx;
+    }
+
+    function startGame() {
+
       if (el('main-menu') && !el('main-menu').classList.contains('hidden')) return;
       stopTurnTimer();
       if (el('end-banner')) el('end-banner').classList.remove('open');
@@ -899,17 +922,21 @@
         }
         setTimeout(() => playSound('deal'), r * 110);
       }
-      sortHand(seats[0].hand);
-      attackerIdx = 0; defenderIdx = 1; tosserIdx = 0; passedTosser = false;
+            sortHand(seats[0].hand);
+      attackerIdx = findFirstAttacker();
+      defenderIdx = nextActiveSeat(attackerIdx);
+      tosserIdx = attackerIdx; passedTosser = false;
       el('trump-badge').textContent = trump;
       el('trump-badge').style.color = RED_SUITS.has(trump) ? '#ff6b6b' : '#fff';
       const modes = new Array();
       if (settings.podkidnoy) modes.push('Подкидной');
       if (settings.perevodnoy) modes.push('Переводной');
       el('mode-label').textContent = `${modes.length ? modes.join(' + ') : 'Классика'} · ${settings.deckSize}`;
-      setStatus(`Ваш ход: атакуйте игрока ${seats[1].name}`);
+      setStatus(attackerIdx === 0 ? `Ваш ход (младший козырь): атакуйте ${seats[defenderIdx].name}` : `Первым ходит ${seats[attackerIdx].name}...`);
       render();
+      if (attackerIdx !== 0) scheduleBot(stepGameLoop, 650);
       ysSdk?.features.GameplayAPI?.start();
+
     }
 
     function canBeat(atk, def) { return def.suit === atk.suit ? def.val > atk.val : (def.suit === trump && atk.suit !== trump); }
@@ -1045,15 +1072,15 @@
                        pairs = new Array(); selectedPairIdx = null; transferMode = false; lastUndoSnap = null; swapMode = false;
 
 
-        drawCards();
+                drawCards();
         if (checkWin()) return;
-        attackerIdx = defenderTook ? nextActiveSeat(defenderIdx) : nextActiveSeat(defenderIdx - 1);
-        if (seats[attackerIdx].out) attackerIdx = nextActiveSeat(attackerIdx);
+        attackerIdx = defenderTook ? nextActiveSeat(defenderIdx) : (seats[defenderIdx].out ? nextActiveSeat(defenderIdx) : defenderIdx);
         defenderIdx = nextActiveSeat(attackerIdx);
         tosserIdx = attackerIdx; passedTosser = false;
-               setStatus(attackerIdx === 0 ? `Ваш ход: атакуйте игрока ${seats[defenderIdx].name}` : `Ходит ${seats[attackerIdx].name}...`);
+        setStatus(attackerIdx === 0 ? `Ваш ход: атакуйте игрока ${seats[defenderIdx].name}` : `Ходит ${seats[attackerIdx].name}...`);
         if (gameMode === 'online') pushOnlineState({ lastToast: defenderTook ? 'БЕРУ!' : 'БИТО!' });
         render(); if (attackerIdx !== 0) scheduleBot(stepGameLoop, 480);
+
       });
     }
 
@@ -1237,12 +1264,14 @@
       return false;
     }
     function setStatus(text) { el('status').textContent = text; }
-    function makeCardEl(card, isBack = false) {
+        function makeCardEl(card, isBack = false) {
       const div = document.createElement('div');
-      div.className = 'card' + (isBack ? ' back' : (RED_SUITS.has(card.suit) ? ' red' : ''));
+      const isTr = !isBack && card && card.suit === trump;
+      div.className = 'card' + (isBack ? ' back' : (RED_SUITS.has(card.suit) ? ' red' : '')) + (isTr ? ' is-trump' : '');
       if (!isBack) div.innerHTML = `<div class="rank">${card.rank}<div class="suit-sm">${card.suit}</div></div><div class="suit">${card.suit}</div><div class="rank" style="transform:rotate(180deg)">${card.rank}<div class="suit-sm">${card.suit}</div></div>`;
       return div;
     }
+
         function render() {
       const tbl = el('table-area');
       if (tbl) {
@@ -1308,9 +1337,16 @@
         pairsEl.appendChild(box);
       });
 
-      const pHandEl = el('player-hand'); pHandEl.innerHTML = '';
-                 seats[0].hand.forEach((c, idx) => {
+           const pHandEl = el('player-hand'); pHandEl.innerHTML = '';
+      const hLen = seats[0].hand.length;
+      const overlap = hLen <= 6 ? -4 : Math.max(-34, Math.round(-4 - (hLen - 6) * 3.2));
+      pHandEl.style.setProperty('--card-overlap', overlap + 'px');
+      seats[0].hand.forEach((c, idx) => {
         const cEl = makeCardEl(c);
+        const mid = (hLen - 1) / 2;
+        const angle = hLen > 1 ? Math.max(-14, Math.min(14, (idx - mid) * (18 / Math.max(5, hLen)))) : 0;
+        const lift = Math.abs(idx - mid) * 1.1;
+        cEl.style.transform = `translateY(${lift}px) rotate(${angle}deg)`;
         if (swapMode && !gameOver) cEl.classList.add('swap-pick');
         cEl.onclick = () => {
           cEl.classList.add('playable');
@@ -1321,6 +1357,7 @@
 
         if (pendingAnims.has(c.id)) { const a = pendingAnims.get(c.id); flyElement(cEl, a.rect, a.delay); pendingAnims.delete(c.id); }
       });
+
 
            const btn = el('action-btn'), trBtn = el('transfer-btn'), jkBtn = el('jokers-btn');
       trBtn.style.display = (!gameOver && canPlayerTransfer()) ? 'inline-block' : 'none';
@@ -1351,17 +1388,24 @@
     
 
     }
-    el('action-btn').onclick = () => {
+        el('action-btn').onclick = () => {
       if (gameOver) return;
       if (defenderIdx === 0 && hasUndefended()) finishRound(true);
       else if (canPlayerToss() && pairs.length > 0 && !hasUndefended()) {
-        const otherTosser = seats.findIndex((s, i) => !s.out && i !== defenderIdx && i !== tosserIdx);
-        if (otherTosser !== -1 && !passedTosser) {
-          passedTosser = true; tosserIdx = otherTosser;
-          setStatus(`Подкидывает ${seats[tosserIdx].name}...`); render(); scheduleBot(stepGameLoop, 420);
+        let nextT = nextActiveSeat(tosserIdx);
+        if (nextT === defenderIdx) nextT = nextActiveSeat(nextT);
+        if (nextT !== attackerIdx && nextT !== tosserIdx && !passedTosser) {
+          if (nextActiveSeat(nextT) === attackerIdx || (nextActiveSeat(nextT) === defenderIdx && nextActiveSeat(defenderIdx) === attackerIdx)) {
+            passedTosser = true;
+          }
+          tosserIdx = nextT;
+          setStatus(`Подкидывает ${seats[tosserIdx].name}...`);
+          render();
+          scheduleBot(stepGameLoop, 420);
         } else finishRound(false);
       }
     };
+
            el('transfer-btn').onclick = () => {
       if (!canPlayerTransfer()) return;
       const matching = seats[0].hand
@@ -1395,11 +1439,11 @@
           if (botTimer) { clearTimeout(botTimer); botTimer = null; }
           seats[0].hand = lastUndoSnap.hand; pairs = lastUndoSnap.pairs; attackerIdx = lastUndoSnap.attackerIdx;
           defenderIdx = lastUndoSnap.defenderIdx; tosserIdx = lastUndoSnap.tosserIdx; passedTosser = lastUndoSnap.passedTosser;
-          meta.transfers = lastUndoSnap.transfers; meta.dailyProg.transfers = lastUndoSnap.dailyTransfers; saveMeta();
-          lastUndoSnap = null; showToast('КАРТА ВОЗВРАЩЕНА!'); render();
-
+                     meta.transfers = lastUndoSnap.transfers; meta.dailyProg.transfers = lastUndoSnap.dailyTransfers; saveMeta();
+          lastUndoSnap = null; showToast('КАРТА ВОЗВРАЩЕНА!'); render(); startTurnTimer();
         }},
         { name: '👁 Подглядеть карты', desc: 'Увидеть 2 случайные карты соперника', cost: 45, ok: hasOpp, fn: () => {
+
           const tIdx = seats.findIndex((s, i) => i > 0 && s.hand.length > 0);
           if (tIdx === -1) return;
           peekInfo = { seatIdx: tIdx, cards: seats[tIdx].hand.slice().sort(() => Math.random() - 0.5).slice(0, 2) };
@@ -1496,14 +1540,11 @@
         };
         fRow.appendChild(b);
       });
-      el('profile-modal').classList.add('open');
-
-	  el('profile-modal').classList.add('open');
-	 
+                 el('profile-modal').classList.add('open');
     };
 
-
     el('close-profile').onclick = () => el('profile-modal').classList.remove('open');
+
     el('avatar-upload').onchange = (e) => {
       const file = e.target.files[0]; if (!file) return;
       const reader = new FileReader();
@@ -1665,10 +1706,10 @@
             if (hasMoreProgress) { wins = d.wins || wins; losses = d.losses || losses; streak = d.streak || 0; bestStreak = Math.max(bestStreak, d.bestStreak || 0); if (d.meta) meta = { ...meta, ...d.meta }; renderProfileUI(); updateScoreUI(); syncMainMenuUI(); }
           }).catch(() => {});
         }).catch(() => {});
-        syncMainMenuUI(); ysdk.features.LoadingAPI?.ready();
+               syncMainMenuUI(); ysdk.features.LoadingAPI?.ready();
+      }).catch(() => syncMainMenuUI());
+    } else syncMainMenuUI();
 
-      }).catch(() => startGame());
-    } else startGame();
 	    function openRanksModal() {
       let curIdx = 0;
       RANKS_LIST.forEach((r, idx) => { if (wins >= r.req) curIdx = idx; });
@@ -1741,9 +1782,9 @@
       const myUid = getMyLbId();
       el('lb-tab-wins').classList.toggle('active', currentLbTab === 'wins');
       el('lb-tab-streak').classList.toggle('active', currentLbTab === 'streak');
-      box.innerHTML = '<div style="text-align:center;opacity:0.7;padding:20px;font-size:12px;">Загрузка общего рейтинга...</div>';
-      submitLeaderboards();
+           box.innerHTML = '<div style="text-align:center;opacity:0.7;padding:20px;font-size:12px;">Загрузка общего рейтинга...</div>';
       fbReq('leaderboard').then(data => {
+
         box.innerHTML = '';
         const all = Object.keys(data || {}).map(k => ({ id: k, ...Reflect.get(data, k) }));
         all.sort((a, b) => currentLbTab === 'wins' ? ((b.wins || 0) - (a.wins || 0)) : ((b.streak || 0) - (a.streak || 0)));
@@ -2056,13 +2097,16 @@
 
       deck = createDeck(); trump = deck[0].suit;
       for (let r = 0; r < 6; r++) { seats[0].hand.push(deck.pop()); seats[1].hand.push(deck.pop()); }
-      sortHand(seats[0].hand);
-      attackerIdx = 0; defenderIdx = 1; tosserIdx = 0; passedTosser = false;
+            sortHand(seats[0].hand);
+      attackerIdx = findFirstAttacker();
+      defenderIdx = nextActiveSeat(attackerIdx);
+      tosserIdx = attackerIdx; passedTosser = false;
       el('trump-badge').textContent = trump;
       el('trump-badge').style.color = RED_SUITS.has(trump) ? '#ff6b6b' : '#fff';
       el('mode-label').textContent = `Онлайн #${onlineRoomId}` + (onlineBet > 0 ? ` · Банк ${onlineBet * 2} 🪙` : '');
 
-      setStatus(`Ваш ход: атакуйте ${seats[1].name}`);
+      setStatus(attackerIdx === 0 ? `Ваш ход: атакуйте ${seats[1].name}` : `Первым ходит ${seats[1].name}...`);
+
       onlineLastVer = 0; onlineOppPing = Date.now();
       pushOnlineState();
       render();
@@ -2089,18 +2133,22 @@
         return;
       }
 
-           const oppPing = room[pingField] || 0;
+                const oppPing = room[pingField] || 0;
       const oppLeft = room.leftBy && room.leftBy !== onlineRole;
-            if ((oppLeft || (oppPing > 0 && onlineOppPing > 0 && (Date.now() - oppPing) > 25000)) && !gameOver) {
+      const oppTimedOut = oppPing > 0 && onlineOppPing > 0 && (Date.now() - oppPing) > 25000;
+      if ((oppLeft || oppTimedOut) && !gameOver) {
         fbReq(`rooms/${onlineRoomId}`, 'DELETE').catch(() => {});
         gameOver = true; stopTurnTimer(); stopOnlinePoll();
-        wins++; streak++; localStorage.setItem('durak_wins', wins); localStorage.setItem('durak_streak', streak);
+        wins++; streak++;
+        if (streak > bestStreak) { bestStreak = streak; localStorage.setItem('durak_best_streak', bestStreak); }
+        localStorage.setItem('durak_wins', wins); localStorage.setItem('durak_streak', streak);
         const prize = onlineBet > 0 ? (onlineBet * 2) : 25;
         addCoins(prize); submitLeaderboards(); updateScoreUI();
-        setStatus(`Соперник отключился! Тех. победа +${prize} 🪙`);
-        showToast(`СОПЕРНИК ВЫШЕЛ! +${prize} 🪙`);
+        setStatus(oppLeft ? `Соперник сдался! Победа +${prize} 🪙` : `Соперник отключился! Тех. победа +${prize} 🪙`);
+        showToast(`ПОБЕДА! +${prize} 🪙`);
         render(); return;
       }
+
 
       if (oppPing > 0) onlineOppPing = oppPing;
      const st = room.state;
